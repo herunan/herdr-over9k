@@ -329,6 +329,7 @@ export default class Spaces extends View {
     // What was found on each, for the menus' Pin/Unpin (over9k-menu, over9k-new-menu).
     const autoOn = Object.fromEntries(Object.entries(this.remote).map(([m, f]) => [m, f.dirs ?? []]));
     if (JSON.stringify(autoOn) !== JSON.stringify(shared("projects.autoOn") ?? {})) setShared("projects.autoOn", autoOn);
+    this.shareRemote(this.remote);
     this.closedOpenOn = JSON.parse(localStorage.getItem("projects.closedOpenOn") ?? "{}");
     // Parked's order (its header's A–Z / Recent): by name, or last worked on first.
     // worked: "machine:folder" ("" for this computer) -> when it was last open here
@@ -1858,14 +1859,40 @@ export default class Spaces extends View {
       const all = { ...this.remote, ...found };
       const autoOn = Object.fromEntries(Object.entries(all).map(([m, f]) => [m, f.dirs ?? []]));
       if (JSON.stringify(autoOn) !== JSON.stringify(shared("projects.autoOn") ?? {})) setShared("projects.autoOn", autoOn);
-      const shown = Object.fromEntries(Object.entries(all).map(([m, f]) => [m, { chats: f.chats, projects: f.projects }]));
-      if (JSON.stringify(shown) !== JSON.stringify(shared("over9k.remoteLocations") ?? {})) setShared("over9k.remoteLocations", shown);
+      this.shareRemote(all);
       if (JSON.stringify(all) !== JSON.stringify(this.remote)) {
         this.remote = all;
         localStorage.setItem("remote.projects", JSON.stringify(all));
         cx.notify();
       }
     });
+  }
+
+  // Other computers' Projects, Chats and home, shared for over9k-options and the
+  // menus (home: so they never offer to pin it).
+  shareRemote(all) {
+    const shown = Object.fromEntries(Object.entries(all).map(([m, f]) => [m, { chats: f.chats, projects: f.projects, home: f.home }]));
+    if (JSON.stringify(shown) !== JSON.stringify(shared("over9k.remoteLocations") ?? {})) setShared("over9k.remoteLocations", shown);
+  }
+
+  // m: another computer (once its home is known).
+  isHome(d, m = null) {
+    const h = m ? this.remote?.[m]?.home : homeDir();
+    return Boolean(h) && (d ?? "").replace(/\/+$/, "") === h;
+  }
+
+  // Home is never a project (scanProjects leaves it out too): pinned, every
+  // folder under ~ would count as inside it, and assign would list a terminal
+  // at ~ under some other space made in ~. This is the one place that keeps it
+  // so: each render, before the lists are read, a pinned home comes off them,
+  // whatever pinned it. Nothing that pins has to test for home (the menus only
+  // leave out a Pin that would do nothing).
+  dropHome() {
+    const pinned = shared("projects.pinned") ?? [];
+    if (pinned.some((d) => this.isHome(d))) setShared("projects.pinned", pinned.filter((d) => !this.isHome(d)));
+    const on = shared("projects.on") ?? {};
+    const at = Object.keys(on).filter((m) => (on[m]?.pinned ?? []).some((d) => this.isHome(d, m)));
+    if (at.length) setShared("projects.on", { ...on, ...Object.fromEntries(at.map((m) => [m, { ...on[m], pinned: on[m].pinned.filter((d) => !this.isHome(d, m)) }])) });
   }
 
   // The project list: marked folders unless hidden, and pinned ones, by name.
@@ -2932,6 +2959,7 @@ export default class Spaces extends View {
     const t = theme();
     const collapsed = narrow();
     const sp = spaces();
+    this.dropHome();
     const ids = new Set(sp.map(p => p.id));
     const colors = shared("space.colors") ?? {};
     const kept = Object.fromEntries(Object.entries(colors).filter(([id]) => ids.has(id)));

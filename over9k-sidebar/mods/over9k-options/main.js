@@ -254,7 +254,8 @@ export default class SidebarOptions extends View {
   // the + menu's lists; Pin all; Automatically scan for spaces adds the wider scan.
   spacesGroup(t, group, cx) {
     const pinned = new Set(shared("projects.pinned") ?? []);
-    const found = [...new Set([...(shared("projects.auto") ?? []), ...pinned, ...(this.more ?? [])])]
+    // Not home: it can't be pinned (over9k's dropHome).
+    const found = [...new Set([...(shared("projects.auto") ?? []), ...pinned, ...(this.more ?? [])])].filter((d) => d.replace(/\/+$/, "") !== home())
       .sort((a, b) => a.split("/").pop().localeCompare(b.split("/").pop(), undefined, { sensitivity: "base" }));
     const pin = (dirs, on) => {
       const p = new Set(shared("projects.pinned") ?? []), u = new Set(shared("projects.unpinned") ?? []);

@@ -148,6 +148,10 @@ async function scanFolders(machine = null) {
     .map((d) => ({ dir: d, unpinned: off.has(d) }));
 }
 
+// Home gets no Pin (over9k's dropHome). Another computer's is known once
+// over9k has looked there (shared "over9k.remoteLocations").
+const homeOf = (machine) => (machine ? shared("over9k.remoteLocations")?.[machine]?.home : home());
+
 // On the list for good, as the project menu's Pin does (also undoing an unpin).
 function pin(folders, machine = null) {
   const all = shared("projects.on") ?? {}, mine = machine ? all[machine] ?? {} : null;
@@ -416,13 +420,16 @@ export default class NewMenu extends View {
   // it listed, then says Pinned); hovered, its path. In Select manually a click
   // on the row goes into the folder (opening one takes its button, so going in
   // never opens one by mistake); in Scan it opens it.
+  // A button's box: also the room one leaves where a row has none (folderRow).
+  box(text) {
+    return h_flex().h(20).px(6).flex_none().rounded(5).items_center().border(1).text_size(11).child(text);
+  }
   button(id, text, fn, strong = false) {
     const t = theme();
-    return h_flex().id(id).h(20).px(6).flex_none().rounded(5).items_center().cursor_pointer()
-      .border(1).border_color(t.border).text_size(11).text_color(strong ? t.foreground : t.dim).hover(s => s.bg(t.hover).text_color(t.foreground))
+    return this.box(text).id(id).cursor_pointer()
+      .border_color(t.border).text_color(strong ? t.foreground : t.dim).hover(s => s.bg(t.hover).text_color(t.foreground))
       .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
-      .on_click((_e, cx) => { cx.stop_propagation(); fn(); cx.notify(); })
-      .child(text);
+      .on_click((_e, cx) => { cx.stop_propagation(); fn(); cx.notify(); });
   }
   open(d) {
     const o = props().overlay;
@@ -434,8 +441,12 @@ export default class NewMenu extends View {
   }
   pinButton(id, dirs, all = false) {
     const t = theme();
+    // Browsing can reach home (or the folder it's in): no Pin for it (null).
+    const h = homeOf(this.machine);
+    dirs = dirs.filter((d) => norm(d) !== h);
+    if (!dirs.length) return null;
     const pinned = new Set(this.machine ? shared("projects.on")?.[this.machine]?.pinned ?? [] : shared("projects.pinned") ?? []);
-    const done = dirs.length > 0 && dirs.every((d) => pinned.has(d));
+    const done = dirs.every((d) => pinned.has(d));
     return this.button(id, all ? (done ? "All pinned" : "Pin all") : done ? "Pinned" : "Pin", () => { if (!done) pin(dirs, this.machine); }, done);
   }
   listHead(id, text, dirs) {
@@ -453,7 +464,8 @@ export default class NewMenu extends View {
       .child(div().flex_1().min_w(0).truncate().pl(4).child(d.split("/").pop()))
       .child(div().flex_none().text_size(11).text_color(t.dim).child(this.hoverDir === d ? where(d) : ""))
       .child(this.openButton(`${id}-open`, d))
-      .child(this.pinButton(`${id}-pin`, [d]))
+      // Home's row keeps the room of a Pin, so its Open stays in line with the others'.
+      .child(this.pinButton(`${id}-pin`, [d]) ?? this.box("Pin").opacity(0))
       .when(into, el => el.child(svg("mods/workspace-chrome/chevron-right.svg").size(11).flex_none().ml(2).text_color(t.dim)));
   }
 
@@ -479,7 +491,7 @@ export default class NewMenu extends View {
       .when(Boolean(b.full), (el) => el.child(h_flex().h(31).px(9).gap(6).items_center().flex_none()
         .child(div().flex_1().min_w(0).truncate().text_color(t.dim).child(`This folder: ${b.full === home() ? "~" : b.full.split("/").pop() || "/"}`))
         .child(this.openButton("add-this-open", b.full))
-        .child(this.pinButton("add-this-pin", [b.full]))))
+        .children([this.pinButton("add-this-pin", [b.full])].filter(Boolean))))
       .when(b.subs === null, (el) => el.child(div().px(9).py(6).text_color(t.dim).child("Looking\u2026")))
       .when(b.subs !== null && !b.full, (el) => el.child(div().px(9).py(6).text_color(t.dim).child("Not a folder")))
       .when(subs.length > 0, (el) => el.child(this.listHead("add-pin-all", `${subs.length} folder${subs.length === 1 ? "" : "s"} in it`, subs)))
