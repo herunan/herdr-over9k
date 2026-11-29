@@ -5,10 +5,11 @@ into mission control for every coding agent you run: every project, agent and
 computer in one sidebar, with each agent's status, model, context and where its
 work is going; the web app or iOS simulator they're building, live beside them;
 a Timeline of what happened, prompt by prompt; agentic to-dos that fill
-themselves in as you talk; answers by voice (Superwhisper); expired chats
+themselves in as you talk; expired chats
 cleared to a token-saving recap in one click; past sessions resumed and local
 models started from one menu; and your logo, a translucent window and a
-collapsed rail to make it yours.
+collapsed rail to make it yours (and an option for Superwhisper's voice
+prompt by default).
 
 ![Over9k](preview.png)
 
@@ -19,7 +20,7 @@ Its seven parts, each also shared on its own:
 | ![Over9k Sidebar](previews/over9k-sidebar.png) **Sidebar:** every project and every agent, in one list | ![Over9k Launcher](previews/over9k-launcher.png) **Launcher:** start, resume, run local |
 | ![Over9k To-do](previews/over9k-todo.png) **To-do:** agentic to-dos | ![Over9k Timeline](previews/over9k-timeline.png) **Timeline:** what happened, prompt by prompt |
 | ![Over9k Usage](previews/over9k-usage.png) **Usage:** your limits before you hit them | ![Over9k Switcher](previews/over9k-switcher.png) **Switcher:** Ctrl+Tab between agents |
-| ![Over9k Preview](previews/over9k-preview.png) **Preview:** your web app or simulator, live | ![Over9k: make it yours](previews/make-it-yours.png) **Make it yours:** logo, translucent, collapsed, voice |
+| ![Over9k Preview](previews/over9k-preview.png) **Preview:** your web app or simulator, live | ![Over9k: make it yours](previews/make-it-yours.png) **Make it yours:** logo, translucent, collapsed |
 
 ## What you see
 

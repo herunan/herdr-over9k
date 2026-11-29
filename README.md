@@ -15,14 +15,13 @@ right next to them.
   all your projects and machines.
 - **Watch it get built.** Your web app, an iOS simulator or an Android emulator,
   live beside the panes or in full. Click, tap, swipe and type in it.
-- **Answer by voice.** With Superwhisper, a pop-up when an agent finishes: say
-  what's next and it's sent. The agent never waits on it.
 - **Never lose the thread.** Agentic to-dos your agents keep for you, a Timeline
   of every prompt, and your 5-hour and weekly limits before you hit them.
 - **Spend fewer tokens.** Expired chats restart from a short recap in one click,
   instead of re-reading the whole conversation.
 - **Make it yours.** Your company's logo in the header, a translucent window,
-  and a collapsed rail when you want the room.
+  a collapsed rail when you want the room, and, if you use Superwhisper, an
+  option to have its voice prompt by default.
 
 Claude Code, Codex, Pi, Kimi Code, Antigravity and local models all work.
 Use the whole layout, or [just the parts you want](#get-started).
@@ -142,15 +141,6 @@ Ctrl to land on that agent, switching space if it has to. A single tap takes you
 straight back to the agent you were in before. It's Ctrl+Tab on macOS too,
 since Cmd+Tab belongs to macOS's own app switcher.
 
-### Voice: answer your agents out loud
-
-With [Superwhisper](https://superwhisper.com) and its Claude Code plugin
-(macOS), tick **Options › Voice** and a pop-up appears when a Claude Code agent
-in Herdr finishes. Say what's next: it's sent to that agent as your message.
-The agent isn't held up waiting for you, and typing in the terminal first just
-closes the pop-up. The setting is for agents you start next, and
-`/superwhisper on` or `off` in an agent changes it for that one only.
-
 ### Make it yours
 
 ![Over9k: make it yours](over9k/previews/make-it-yours.png)
@@ -163,14 +153,17 @@ closes the pop-up. The setting is for agents you start next, and
 - **Collapsed mode.** The header's sidebar button folds the sidebar to a slim
   rail that still shows every space and agent: a spinner while one works, a dot
   when it's done or needs you. Hover to name it, click to go there.
+- **Voice.** If you use [Superwhisper](https://superwhisper.com) with Claude
+  Code (macOS), Options › Voice has its voice prompt pop up by default when an
+  agent finishes. `/superwhisper off` in an agent turns it off for that one.
 
 ### All together
 
 The Over9k layout puts all seven in one window, with To-do, Timeline and Preview
 added to Herdr's own tab bar. Over9k help & options, at the bottom of the
 sidebar, decides what every row shows, which panels appear and what's set up
-for your agents, and its illustrated Help walks through every part, Preview,
-Voice and collapsed mode included.
+for your agents, and its illustrated Help walks through every part, Preview
+and collapsed mode included.
 
 ### Always up to date, and set up your way
 

@@ -385,9 +385,8 @@ export function helpTopics(view, t) {
           h_flex().h(34).px(12).gap(8).flex_none().items_center().rounded(17).bg(t.popover).border_1().border_color(t.border)
             .child(icon(`${IC}/mic.svg`, 14, t.ansi1)).child(icon(`${IC}/audio-lines.svg`, 16, t.foreground))
             .child(div().text_size(12).text_color(t.muted).child("“now add a test for the expired token”"))), [
-          note("Answer your agents by voice. With Superwhisper, it pops up when a Claude Code agent finishes, without holding the agent up"),
-          line(icon(`${IC}/mic.svg`, 13), "What you say is sent to that agent as your message. Typing first closes the pop-up"),
-          line(key("Voice"), "Options › Voice: on or off for agents you start next. Off by default"),
+          note("An option for Superwhisper users: its voice prompt pops up by default when a Claude Code agent finishes, and what you say is sent as your message"),
+          line(key("Voice"), "Options › Voice, for agents you start next. Off by default"),
           line(key("/superwhisper"), "In an agent: /superwhisper off or on, for that agent only"),
           note("Needs Superwhisper and its Claude Code plugin, on macOS"),
         ]),

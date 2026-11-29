@@ -4,6 +4,11 @@ What's new in each release of Over9k, newest first. Over9k help & options shows
 the entries of the releases you don't have yet, next to its Update button, so
 each one is a single line that reads on its own.
 
+## 0.3.2
+
+- New pictures for the layout and every part, made for the gallery
+- Help: Voice is just an option, Superwhisper's voice prompt by default
+
 ## 0.3.1
 
 - Maximise your agentic productivity and visibility: Over9k's headline, now in Help & options, the installer and every picture
