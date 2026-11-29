@@ -20,6 +20,8 @@
 # was written anew, and is read from the top. What a subagent's own file says
 # is kept too (a .seen file), until that file changes.
 dir="${1%.jsonl}/subagents"; [ -d "$dir" ] || exit 0
+# Windows (Git's sh): its own find and sort, not Windows' (System32 comes first on PATH).
+[ -x /usr/bin/cygpath ] && PATH="/usr/bin:$PATH"
 now=$(date +%s)
 cachedir="${XDG_CACHE_HOME:-$HOME/.cache}/over9k"; mkdir -p "$cachedir"
 cache="$cachedir/subagents-$(printf '%s' "$1" | cksum | cut -d ' ' -f 1)"
