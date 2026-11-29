@@ -7,7 +7,9 @@ import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { plan, asks } from "./close-plan.js";
 import { agentTask } from "./agent-name.js";
-import { run, props, closeOverlay, openOverlay, theme, themes, keys, terminals, spaces, panes, agents, exec, home, shared, setShared } from "herdr";
+import { run, props, closeOverlay, openOverlay, theme, themes, keys, agents, setShared } from "herdr";
+// Folders in one form on Windows (paths.js; over9k's, copied).
+import { terminals, spaces, panes, exec, home, shared } from "./paths.js";
 
 // Where a space is now: its first terminal's live folder, else where it was made.
 function place(s) {

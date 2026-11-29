@@ -39,7 +39,9 @@
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { agentTask } from "./agent-name.js";
-import { theme, exec, home, appHome, spaces, focused, shared, readTextFile, writeTextFile, watchFolder, knownAgents, run, notify, panes, hc, agents, setShared } from "herdr";
+import { theme, appHome, readTextFile, writeTextFile, watchFolder, knownAgents, run, notify, hc, agents, setShared } from "herdr";
+// Folders in one form on Windows (paths.js; over9k's, copied).
+import { exec, home, spaces, focused, shared, panes, fix } from "./paths.js";
 
 // Python 3 runs as "python3", else "python" (as on Windows): found once.
 let PY = null;
@@ -474,7 +476,7 @@ export default class Todos extends View {
       const raw = await readTextFile(`${DIR()}/${f}`).catch(() => null);
       if (raw == null) continue;
       const { folder, items, skipped, opts } = parse(raw);
-      if (folder) lists[f.slice(0, -3)] = { folder, items, skipped, opts, raw };
+      if (folder) lists[f.slice(0, -3)] = { folder: fix(folder), items, skipped, opts, raw }; // Windows: todo.sh may have written /c/x
     }
     // A list that changed: its TODO.md is read again before suggesting from it
     // (an agent's edit reaches TODO.md a moment after the list).
@@ -547,7 +549,7 @@ export default class Todos extends View {
       const r = from ? await exec("sh", ["-c", 'c=$(git -C "$1" rev-parse --path-format=absolute --git-common-dir 2>/dev/null); case "$c" in */.git) echo "${c%/.git}" ;; *) git -C "$1" rev-parse --show-toplevel 2>/dev/null || echo "$1" ;; esac; printf "%s\\n" "$HOME"', "sh", from], onM(m)).catch(() => null) : null;
       if (this.hereFrom !== `${m}|${from}`) return; // moved on meanwhile
       const [top, theirHome] = (r?.stdout ?? "").split("\n");
-      let here = (top?.trim() || from).replace(/\/+$/, "") || null;
+      let here = (m ? top?.trim() || from : fix(top?.trim() || from)).replace(/\/+$/, "") || null;
       if (m && (!here || here === (theirHome ?? "").trim().replace(/\/+$/, ""))) here = null;
       if (here === this.here && m === HERE.machine) return;
       this.here = here;
