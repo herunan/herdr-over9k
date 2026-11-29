@@ -215,7 +215,10 @@ haven't been run there yet, so please report what doesn't work. Two extras read
 Linux's `/proc` and stay off elsewhere: finding Codex sessions, and listing
 Antigravity's subagents. Claude Code and Antigravity agents' details find
 their terminal through `/proc` on Linux and `ps` on macOS, and are left out on
-Windows.
+Windows, along with what hangs off them in the sidebar (a Claude Code agent's
+model and context, its subagents and background tasks). The scripts need LF
+line ends: the repo's `.gitattributes` and `install.ps1` see to that, whatever
+git's `core.autocrlf` is.
 
 ## Shortcuts
 

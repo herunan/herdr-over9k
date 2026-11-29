@@ -169,6 +169,12 @@ foreach ($m in $packageMods) {
     $target = Join-Path $dest $rel
     if ($m.Name -eq "over9k-new-menu" -and $rel -eq "servers.json" -and (Test-Path $target)) { return }
     New-Item -ItemType Directory -Force -Path (Split-Path $target) | Out-Null
+    # Scripts go in with LF line ends, whatever the checkout gave them (git's
+    # core.autocrlf): after a "\" sh takes CRLF as no line break, and commands split.
+    if ($_.Extension -in @(".sh", ".py")) {
+      [IO.File]::WriteAllText($target, ([IO.File]::ReadAllText($_.FullName) -replace "`r`n", "`n"), (New-Object Text.UTF8Encoding $false))
+      return
+    }
     Copy-Item $_.FullName $target -Force
   }
   # Files an earlier version had that this one doesn't (Herdr's own and what
