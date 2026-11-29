@@ -1713,7 +1713,7 @@ export default class Spaces extends View {
       let changed = false;
       for (const p of shells) {
         const r = await hc(["read", p.terminal, "--lines", "200"]).catch(() => null);
-        const lines = (r?.stdout ?? "").split("\n").map((l) => /^\s*\u276f\s+(\S.*?)\s*$/.exec(l)?.[1]).filter(Boolean);
+        const lines = (r?.stdout ?? "").split("\n").map((l) => this.promptCommand(l)).filter(Boolean);
         const last = lines[lines.length - 1];
         if (last && last !== this.lastCmd[p.terminal]) { this.lastCmd[p.terminal] = last; changed = true; }
       }
@@ -1731,6 +1731,14 @@ export default class Spaces extends View {
     const tabs = new Set((w.tabs ?? []).map((x) => x.id));
     const mine = this.frame.ps.filter((p) => p.terminal && tabs.has(p.tab));
     return mine.length > 0 && mine.every((p) => this.sel.has(`p:${p.pane}`));
+  }
+
+  // The command typed at a prompt line, if it is one: Pure's "❯ cmd"; "D:\repo main ❯ cmd   23:22:21",
+  // a prompt on one line with the time on the right (Starship, Oh My Posh); PowerShell's own "PS D:\repo> cmd".
+  promptCommand(line) {
+    const typed = /(?:^|\s)\u276f {1,2}(\S.*?)\s*$/.exec(line)?.[1] ?? /^PS [^>]*> (\S.*?)\s*$/.exec(line)?.[1];
+    // Three spaces or more before the end: the prompt's right side, not the command.
+    return typed?.split(/\s{3,}/)[0];
   }
 
   // The command a shell's title names, if any: Pure's "folder: cmd - prog" while
