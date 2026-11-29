@@ -72,8 +72,8 @@ export class FolderPick {
         }))))
         .child(button("pick-use", "Use", true, (cx) => this.use(cx))))
       // The list scrolls itself; around it, the wheel stops so the dialog
-      // behind doesn't scroll too. The border is the frame's, not the list's:
-      // on what scrolls it went along with the rows, out of sight.
+      // behind doesn't scroll too. The border is the frame's: on the list it
+      // would scroll away with the rows.
       .child(div().id("pick-wrap").h(160).flex_none().rounded(6).border_1().border_color(t.border).overflow_hidden().on_scroll_wheel((_e, cx) => cx.stop_propagation()).child(
         v_flex().id("pick-list").size_full().overflow_y_scrollbar().p(3)
         .when(Boolean(up), (el) => el.child(row("pick-up", "chevron-left", "↑ up", (cx) => this.go(up, cx))))
