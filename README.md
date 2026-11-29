@@ -274,7 +274,8 @@ uninstall.
 
 For Claude Code, and only if you say yes, it sets up two things:
 - The to-do rule in `~/.claude/CLAUDE.md` (and in Codex's, Pi's and Kimi Code's `AGENTS.md`),
-  plus the `todo` command in `~/.local/bin`.
+  plus the `todo` command in `~/.local/bin` (on Windows also `todo.cmd`, for
+  PowerShell and cmd; put that folder on your PATH).
 - A hook that reminds agents when request logging is on.
 
 Both can be turned off again in Options. It never touches your Claude Code

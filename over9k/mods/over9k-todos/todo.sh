@@ -18,6 +18,10 @@
 # Installed by Over9k's Options › To-do (or install.sh) as ~/.local/bin/todo, a
 # small wrapper that runs this file (todo-cross.py is found next to it).
 set -e
+# Windows (Git's sh): its tools even when todo.cmd started sh by its full path
+# (only Git's cmd folder is on PATH then), and home as C:/Users/x, the form
+# folders have here (below), so "~" still stands for it.
+if [ -x /usr/bin/cygpath ]; then PATH="/usr/bin:$PATH"; HOME=$(cygpath -m "$HOME"); fi
 # The agents' rule (Options › To-do turns it on and off), between markers so it
 # can be taken out again exactly: in CLAUDE.md, Codex's, Pi's and Kimi Code's
 # AGENTS.md.
@@ -65,6 +69,9 @@ if [ -z "$folder" ]; then
   common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)
   case "$common" in */.git) folder=${common%/.git} ;; *) folder=$(git rev-parse --show-toplevel 2>/dev/null || pwd) ;; esac
 fi
+# Windows: C:/x/y whichever way it was found (pwd says /c/x/y, git C:/x/y), as
+# the panel names it: one list per project, not one per spelling.
+[ -x /usr/bin/cygpath ] && folder=$(cygpath -m "$folder")
 folder=${folder%/}
 # A project's Log or Sync: its own "<!-- log|sync: on|off -->" line, else the
 # default Over9k's Options › To-do writes to todo-defaults ("log on", "sync off").
