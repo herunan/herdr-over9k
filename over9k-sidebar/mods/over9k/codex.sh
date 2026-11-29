@@ -11,6 +11,7 @@
 #           command. Commands run under Codex's sandbox: a child of its
 #           codex-linux-sandbox (the bwrap that sets the sandbox up aside).
 # Codex's files are found through the files its processes hold open (Linux /proc).
+[ -x /usr/bin/cygpath ] && command -v jq >/dev/null 2>&1 && jq() { command jq -b "$@"; } # Windows: jq.exe ends its lines with CR LF, and $(...) would keep the CR
 [ -d /proc ] || exit 0
 pid=$(hc get "$1" --json 2>/dev/null | jq -r '.pid // empty')
 [ -n "$pid" ] || exit 0

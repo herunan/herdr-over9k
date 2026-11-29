@@ -9,6 +9,7 @@
 # servers.json: {"http://127.0.0.1:8081": {"start": "<command>", "stop": "<command>"}}
 # (address = the provider's baseUrl without /v1; a plain string means start only).
 # Everything optional: without Pi's list, jq or curl, agents start on their own model.
+[ -x /usr/bin/cygpath ] && command -v jq >/dev/null 2>&1 && jq() { command jq -b "$@"; } # Windows: jq.exe ends its lines with CR LF, and $(...) would keep the CR
 agent=$1 id=$2 model=$3 provider=$4 asked=$4 first=${5:-}
 here=$(dirname "$(readlink -f "$0" 2>/dev/null || printf %s "$0")")
 models="$HOME/.pi/agent/models.json"     # Pi's model list (providers: baseUrl, apiKey, models)

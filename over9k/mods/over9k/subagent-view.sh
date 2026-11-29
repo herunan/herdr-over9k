@@ -2,6 +2,7 @@
 # A Claude Code subagent's transcript ($1, a .jsonl), readable and live: what it
 # says, each tool it calls (one line), and the start of each result. Over9k
 # opens it in a peek over the tab when a subagent row is clicked.
+[ -x /usr/bin/cygpath ] && command -v jq >/dev/null 2>&1 && jq() { command jq -b "$@"; } # Windows: jq.exe ends its lines with CR LF, and $(...) would keep the CR
 printf '\033]0;%s\007' "Subagent: $(jq -r '.description // "subagent"' "${1%.jsonl}.meta.json" 2>/dev/null)"
 tail -n +1 -F "$1" 2>/dev/null | jq -r --unbuffered '
   select(.type == "assistant" or .type == "user") | .message.content

@@ -6,6 +6,7 @@
 # saves those limits (~/.cache/over9k/usage/claude.json), or that it's billed by
 # use, for Over9k's usage rows: Claude Code gives them to nothing else. Agent details don't need it (claude-info.py reads Claude Code's
 # own files). Needs jq.
+[ -x /usr/bin/cygpath ] && command -v jq >/dev/null 2>&1 && jq() { command jq -b "$@"; } # Windows: jq.exe ends its lines with CR LF, and $(...) would keep the CR
 in=$(cat)
 # When the prompt cache runs out (seconds since 1970): the last reply's time plus
 # its cache lifetime (1 hour or 5 minutes, from what the last write used).

@@ -13,6 +13,7 @@
 # (a .state file: the bytes read so far, and in short what they held), and each
 # run reads only what was added since. One that got shorter or starts
 # differently was written anew, and is read from the top.
+[ -x /usr/bin/cygpath ] && command -v jq >/dev/null 2>&1 && jq() { command jq -b "$@"; } # Windows: jq.exe ends its lines with CR LF, and $(...) would keep the CR
 [ -f "$1" ] || exit 0
 now=$(date +%s)
 dir="${XDG_CACHE_HOME:-$HOME/.cache}/over9k"; mkdir -p "$dir"
