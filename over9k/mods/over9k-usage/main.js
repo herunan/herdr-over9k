@@ -34,19 +34,21 @@ import { v_flex, h_flex } from "gpui-base";
 import { theme, exec, home, appHome, run, shared, setShared, layout, notify, readTextFile, machines } from "herdr";
 
 const BLOCK = "usage";
+function findNode(n, id) {
+  return n && (n.id === id ? n : (n.children ?? []).map((c) => findNode(c, id)).find(Boolean));
+}
 // Is this copy the Over9k layout's (its "usage" block above the footer)? Else it
 // is the mod on its own, docked at the bottom: one line across the window.
 function inLayout() {
-  const find = (n) => n && (n.id === BLOCK && n.content?.mod === "over9k-usage" ? n : (n.children ?? []).map(find).find(Boolean));
-  return Boolean(find(layout()));
+  const n = findNode(layout(), BLOCK);
+  return Boolean(n && n.content?.mod === "over9k-usage");
 }
 const ROW = 28, LIMIT = 20, TABS = 26, GRAPH = 72;
 // The sidebar folded to its rail (by its width, as over9k's own check): each
 // service is a cell CELL high, its name over its headline number.
 const CELL = 34;
 function narrow() {
-  const find = (n) => n && (n.id === "sidebar" ? n : (n.children ?? []).map(find).find(Boolean));
-  return (find(layout())?.size?.px ?? Infinity) < 160;
+  return (findNode(layout(), "sidebar")?.size?.px ?? Infinity) < 160;
 }
 
 const CODEX = `f=$(ls -t "$HOME"/.codex/sessions/*/*/*/*.jsonl 2>/dev/null | head -n 1); [ -n "$f" ] || exit 0
@@ -124,7 +126,8 @@ export default class Usage extends View {
     this.fetching = new Set();
     this.open = new Set(shared("over9k.usageOpen") ?? []);
     this.picked = shared("over9k.usageHeadline") ?? {};
-    this.height = 0;
+    this.height = findNode(layout(), BLOCK)?.size?.px ?? null;
+    this.rail = narrow();
     cx.spawn(async (cx) => {
       for (;;) {
         await this.load(cx);
@@ -252,7 +255,8 @@ export default class Usage extends View {
   fit() {
     if (!inLayout()) return;
     const h = !this.services.length ? 0 : narrow() ? 8 + this.services.length * CELL : 6 + this.services.reduce((n, s) => n + ROW + (this.open.has(s.key) ? (s.days ? TABS + GRAPH + Math.max(1, spendIn(s.days, this.period(s).days).models.length) * LIMIT : Math.max(1, s.limits?.length ?? 0) * LIMIT) + 4 : 0), 0);
-    if (h !== this.height) { this.height = h; run("layout.resize", { id: BLOCK, px: h }); }
+    const livePx = findNode(layout(), BLOCK)?.size?.px ?? this.height;
+    if (h !== this.height || h !== livePx) { this.height = h; run("layout.resize", { id: BLOCK, px: h }); }
   }
 
   toggle(key, cx) {
@@ -354,7 +358,7 @@ export default class Usage extends View {
           .on_click((_e, cx) => {
             this.open.add(s.key);
             setShared("over9k.usageOpen", [...this.open]);
-            setShared("sidebar.collapsed", false);
+            if ((findNode(layout(), "sidebar-footer")?.size?.px ?? 84) !== 36) run("layout.resize", { id: "sidebar-footer", px: 36 });
             run("layout.resize", { id: "sidebar", px: shared("sidebar.width") ?? 268 });
             cx.notify();
           })
@@ -372,9 +376,10 @@ export default class Usage extends View {
     // Folded or unfolded since the last frame: the block's height follows.
     const rail = narrow();
     if (rail !== this.rail) { this.rail = rail; this.fit(); }
-    if (rail) return this.cells(t);
+    if (rail) return this.services.length ? this.cells(t) : div().id("over9k-usage");
+    if (!this.services.length) return div().id("over9k-usage");
     const dim = (s) => div().text_size(11).text_color(t.dim).child(s);
-    return v_flex().w_full().pt(3).px(10).border_t(1).border_color(t.border).bg(t.chrome).text_size(12.5)
+    return v_flex().id("over9k-usage").w_full().pt(3).pl(10).pr(2).border_t(1).border_color(t.border).bg(t.chrome).text_size(12.5)
       .children(this.services.map((s, i) => {
         const open = this.open.has(s.key);
         const top = this.headline(s);

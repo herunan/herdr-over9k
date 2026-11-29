@@ -85,13 +85,35 @@ function find(node, id) {
 // The sidebar's rail goes by its width, not a flag: dragging its edge narrows it too.
 const narrow = () => (find(layout(), "sidebar")?.size?.px ?? Infinity) < 160;
 
-// To the rail (on macOS wide enough for the traffic lights), or back to the width it had.
+// To the rail (40px) or completely hidden (when Options › Look › Hide sidebar when collapsed is on),
+// or back to the expanded width it had. Batches footer + sidebar height/width in one synchronous turn
+// so there is never a second-frame layout jump on the right pane.
 function toggleSidebar() {
-  const width = find(layout(), "sidebar")?.size?.px;
-  if (!narrow()) setShared("sidebar.width", width);
-  // Mods edited before the rail went by width still read the flag.
-  setShared("sidebar.collapsed", !narrow());
-  run("layout.resize", { id: "sidebar", px: narrow() ? (shared("sidebar.width") ?? 268) : window()?.platform === "macos" ? 76 : 44 });
+  const root = layout();
+  const sb = find(root, "sidebar");
+  const ft = find(root, "sidebar-footer");
+  const hideMode = Boolean(shared("sidebar.options")?.hideSidebarOnCollapse);
+  if (sb?.hidden) {
+    const targetW = shared("sidebar.width") ?? 268;
+    if ((ft?.size?.px ?? 36) !== 36) run("layout.resize", { id: "sidebar-footer", px: 36 });
+    if ((sb?.size?.px ?? targetW) !== targetW) run("layout.resize", { id: "sidebar", px: targetW });
+    run("layout.show", { id: "sidebar" });
+    return;
+  }
+  const width = sb?.size?.px;
+  if (!narrow()) {
+    if (width && shared("sidebar.width") !== width) setShared("sidebar.width", width);
+    if (hideMode) {
+      run("layout.hide", { id: "sidebar" });
+    } else {
+      if ((ft?.size?.px ?? 36) !== 84) run("layout.resize", { id: "sidebar-footer", px: 84 });
+      run("layout.resize", { id: "sidebar", px: 40 });
+    }
+  } else {
+    const targetW = shared("sidebar.width") ?? 268;
+    if ((ft?.size?.px ?? 84) !== 36) run("layout.resize", { id: "sidebar-footer", px: 36 });
+    run("layout.resize", { id: "sidebar", px: targetW });
+  }
 }
 
 export default class WorkspaceChrome extends View {
@@ -99,6 +121,7 @@ export default class WorkspaceChrome extends View {
   // option Check for updates); the brand row's copy doesn't.
   init(_props, cx) {
     this.footer = Boolean(props()?.footer);
+    this.footerHeight = find(layout(), "sidebar-footer")?.size?.px ?? 36;
     this.checking = shared("sidebar.options")?.checkUpdates !== false;
     if (!this.footer) return;
     this.check();
@@ -169,9 +192,10 @@ export default class WorkspaceChrome extends View {
       tag: tag || null, version, from: s.version ?? null, checked: Date.now() });
   }
 
-  button(id, label, action) {
+  button(id, label, action, tip = null, box = 28) {
     const t = theme();
-    return div().id(id).size(26).flex_none().flex().items_center().justify_center().rounded(6).text_color(t.muted).hover(s => s.bg(t.hover).text_color(t.foreground))
+    return div().id(id).size(box).flex_none().flex().items_center().justify_center().rounded(7).text_color(t.dim).hover(s => s.bg(t.hover).text_color(t.foreground))
+      .when(Boolean(tip), el => el.tooltip(tip))
       .on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click(action).child(label);
   }
   render() {
@@ -183,34 +207,51 @@ export default class WorkspaceChrome extends View {
       if (checking && !this.checking) this.check();
       this.checking = checking;
       const news = checking && shared("over9k.update")?.behind > 0;
-      const row = (id, icon, label, dim, action) => h_flex().id(id).h(28).px(8).gap(9).items_center().rounded(8)
-        .text_color(dim ? t.dim : t.muted).hover(s => s.bg(t.hover).text_color(t.foreground)).cursor_pointer()
-        .on_click(action).child(svg(`mods/over9k-footer/${icon}.svg`).size(14))
-        .when(!collapsed, el => el.child(label));
-      return v_flex().size_full().bg(t.chrome).border_t(1).border_color(t.border).px(8).pt(4).pb(8).text_size(13)
-        .child(row("settings", "settings", "Settings", false, () => run("app.settings"))
-          .when(Boolean(updates().app.ready), el => el.child(div().size(6).rounded_full().bg(t.accent))))
-        // The Spaces list's help and options (over9k-options): Herdr's Settings has no room for a mod's.
-        // A newer Over9k: an Update chip (on the rail, a dot), and the notice inside.
-        .child(row("over9k-options", "panel-left", "Over9k help & options", false, () => openOverlay({ mod: "over9k-options", kind: "dialog", width: 740, height: 600 }))
-          .when(news && !collapsed, el => el.child(div().ml_auto().flex_none().px(5).py(1).rounded(4).bg(t.ansi1 + "26").text_size(10.5).text_color(t.ansi1).child("Update")))
-          .when(news && collapsed, el => el.child(div().size(6).rounded_full().bg(t.ansi1))))
-        .child(row("machine", "plus", "Add machine", true, () => run("mod.open", { name: "machine-add" })));
+      const wantH = collapsed ? 84 : 36;
+      const liveH = find(layout(), "sidebar-footer")?.size?.px ?? this.footerHeight;
+      if (liveH !== wantH) {
+        this.footerHeight = wantH;
+        run("layout.resize", { id: "sidebar-footer", px: wantH });
+      } else {
+        this.footerHeight = wantH;
+      }
+      // Match T3 Code's compact bottom-left icon bar (~12pt glyph = 14px SVG in 24px hit targets).
+      const iconBtn = (id, icon, label, action, dot = null) => h_flex().id(id).relative().size(24).flex_none()
+        .items_center().justify_center().rounded(6).cursor_pointer().tooltip(label)
+        .text_color(t.muted).hover((s) => s.bg(t.hover).text_color(t.foreground))
+        .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+        .on_click(action)
+        .child(svg(`mods/over9k-footer/${icon}.svg`).size(14))
+        .when(Boolean(dot), (el) => el.child(div().absolute().top(2).right(2).size(5).rounded_full().bg(dot)));
+      const items = [
+        iconBtn("settings", "settings", "Settings", () => run("app.settings"), updates().app.ready ? t.accent : null),
+        iconBtn("over9k-options", "sliders", "Over9k help & options", () => openOverlay({ mod: "over9k-options", kind: "dialog", width: 740, height: 600 }), news ? t.ansi1 : null),
+        iconBtn("machine", "plus", "Add machine", () => run("mod.open", { name: "machine-add" })),
+      ];
+      if (collapsed) {
+        return v_flex().id("over9k-footer-rail").size_full().bg(t.chrome).pl(12).pr(4).py(4).gap(2).justify_center().children(items);
+      }
+      return h_flex().id("over9k-footer").size_full().bg(t.chrome).px(10).gap(5).items_center().children(items);
     }
-    return h_flex().size_full().bg(t.chrome).pl(14).pr(10).gap(4).items_center().text_size(13.5)
-      // On the rail: the sidebar button alone, centred over the list's avatars.
-      .when(collapsed, el => el.px(0).justify_center())
-      .when(window()?.platform === "macos" && !collapsed, el => el.pl(76))
-      // Herdr's icon and name; with a company logo, the logo in the icon's place and a hairline before the name.
-      .when(!collapsed, el => {
-        const lg = logoView(t);
-        return el.child(h_flex().flex_1().min_w(0).gap(8).items_center()
-          .child(lg ?? image("frame/welcome/herdr.png").size(20).rounded(5))
-          .when(Boolean(lg), el => el.child(div().w(1).h(14).flex_none().bg(t.border)))
-          .child(div().min_w(0).truncate().font_semibold().text_color(t.foreground).child("Herdr")));
-      })
-      .when(!collapsed, el => el.child(this.button("search", svg("mods/over9k-footer/search.svg").size(15), () => run("mod.open", { name: "picker" }))))
-      // On the macOS rail the traffic lights fill the row; the agents list's » unfolds it.
-      .when(!(collapsed && window()?.platform === "macos"), el => el.child(this.button("sidebar-toggle", svg("mods/over9k-footer/sidebar.svg").size(15), toggleSidebar)));
+    // Keep the sidebar toggle pixel-locked right next to the macOS traffic lights so
+    // expanding/collapsing never shifts its position. When collapsed narrower than that
+    // x coordinate, over9k-tabs renders the exact same button at the exact same x.
+    const root = layout(), sidebar = find(root, "sidebar"), w = window();
+    const zoom = settings().zoom || 1;
+    const isMac = w?.platform === "macos" && w.titlebar === "none" && !w.fullscreen && root?.traffic_lights;
+    const toggleX = isMac ? Math.round((root.traffic_lights[0] + 68) / zoom) : 10;
+    const sidebarPx = sidebar?.size?.px ?? 0;
+    const inTabs = Boolean(isMac) && collapsed && sidebarPx < toggleX;
+    if (inTabs) return h_flex().id("brand").size_full().bg(t.chrome);
+    if (collapsed) {
+      return h_flex().id("brand").size_full().bg(t.chrome).pt(2).pl(10).pr(2).items_center()
+        .child(this.button("sidebar-toggle", svg("mods/workspace-chrome/sidebar.svg").size(18), toggleSidebar, "Expand sidebar", 28));
+    }
+    const logo = logoView(t);
+    return h_flex().id("brand").size_full().bg(t.chrome).pt(2).pl(toggleX).pr(0).gap(6).items_center()
+      .child(this.button("sidebar-toggle", svg("mods/workspace-chrome/sidebar.svg").size(18), toggleSidebar, "Collapse sidebar", 28))
+      .when(Boolean(logo), (el) => el.child(logo))
+      .child(div().flex_1())
+      .child(this.button("search", svg("mods/over9k-footer/search.svg").size(15), () => run("mod.open", { name: "picker" }), "Search", 28));
   }
 }

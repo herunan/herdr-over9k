@@ -5,6 +5,7 @@
     "version": "0.1.10"
   },
   "type": "row",
+  "resizable": false,
   "children": [
     {
       "id": "sidebar",
@@ -17,7 +18,7 @@
             "mod": "over9k-footer"
           },
           "size": {
-            "px": 46
+            "px": 38
           },
           "window_drag": true
         },
@@ -45,7 +46,7 @@
             "mod": "over9k-usage"
           },
           "size": {
-            "px": 150
+            "px": 0
           }
         },
         {
@@ -58,14 +59,14 @@
             }
           },
           "size": {
-            "px": 97
+            "px": 36
           }
         }
       ],
       "size": {
         "px": 268
       },
-      "min": 44,
+      "min": 38,
       "max": 480,
       "background": "chrome",
       "resizable": false
@@ -81,126 +82,165 @@
             "mod": "over9k-tabs"
           },
           "size": {
-            "px": 42
+            "px": 38
           },
           "window_drag": true
         },
         {
-          "id": "work-body",
+          "id": "work-body-outer",
           "type": "row",
+          "resizable": false,
           "children": [
             {
-              "id": "work-main",
-              "type": "stack",
-              "children": [
-                {
-                  "id": "main",
-                  "type": "block",
-                  "content": {
-                    "tab": "active",
-                    "pane": {
-                      "header": {
-                        "content": {
-                          "mod": "pane"
-                        },
-                        "reveal": "always",
-                        "height": 30,
-                        "position": "top"
-                      },
-                      "background": "background",
-                      "border": {
-                        "width": 1,
-                        "color": "border"
-                      },
-                      "focus": {
-                        "width": 1,
-                        "color": "accent"
-                      },
-                      "radius": 10,
-                      "gap": 8,
-                      "lone": true
-                    }
-                  }
-                },
-                {
-                  "id": "preview-full",
-                  "type": "block",
-                  "content": {
-                    "mod": "over9k-preview",
-                    "props": {
-                      "view": "full"
-                    }
-                  }
+              "id": "sidebar-resizer",
+              "type": "block",
+              "content": {
+                "mod": "over9k-resizer",
+                "props": {
+                  "side": "left"
                 }
-              ],
-              "active": "main"
+              },
+              "size": {
+                "px": 8
+              }
             },
             {
-              "id": "panel",
-              "type": "column",
+              "id": "work-body",
+              "type": "row",
               "children": [
                 {
-                  "id": "panel-body",
+                  "id": "work-main",
                   "type": "stack",
                   "children": [
                     {
-                      "id": "files",
+                      "id": "main",
                       "type": "block",
                       "content": {
-                        "mod": "files"
+                        "tab": "active",
+                        "pane": {
+                          "header": {
+                            "content": {
+                              "mod": "over9k-pane"
+                            },
+                            "reveal": "always",
+                            "height": 30,
+                            "position": "top"
+                          },
+                          "background": "background",
+                          "border": {
+                            "width": 1,
+                            "color": "#262626"
+                          },
+                          "focus": {
+                            "width": 1,
+                            "color": "#424242"
+                          },
+                          "radius": 9,
+                          "gap": 8,
+                          "veil": 0.25,
+                          "lone": true
+                        }
                       }
                     },
                     {
-                      "id": "changes",
-                      "type": "block",
-                      "content": {
-                        "mod": "changes"
-                      }
-                    },
-                    {
-                      "id": "todos",
-                      "type": "block",
-                      "content": {
-                        "mod": "over9k-todos"
-                      }
-                    },
-                    {
-                      "id": "prompts",
-                      "type": "block",
-                      "content": {
-                        "mod": "over9k-prompts"
-                      }
-                    },
-                    {
-                      "id": "preview",
+                      "id": "preview-full",
                       "type": "block",
                       "content": {
                         "mod": "over9k-preview",
                         "props": {
-                          "view": "side"
+                          "view": "full"
                         }
                       }
                     }
                   ],
-                  "active": "files"
+                  "active": "main"
+                },
+                {
+                  "id": "panel",
+                  "type": "column",
+                  "background": "background",
+                  "border": {
+                    "width": 1,
+                    "color": "#2e2e2e"
+                  },
+                  "radius": 9,
+                  "children": [
+                    {
+                      "id": "panel-body",
+                      "type": "stack",
+                      "children": [
+                        {
+                          "id": "files",
+                          "type": "block",
+                          "content": {
+                            "mod": "files"
+                          }
+                        },
+                        {
+                          "id": "changes",
+                          "type": "block",
+                          "content": {
+                            "mod": "changes"
+                          }
+                        },
+                        {
+                          "id": "todos",
+                          "type": "block",
+                          "content": {
+                            "mod": "over9k-todos"
+                          }
+                        },
+                        {
+                          "id": "prompts",
+                          "type": "block",
+                          "content": {
+                            "mod": "over9k-prompts"
+                          }
+                        },
+                        {
+                          "id": "preview",
+                          "type": "block",
+                          "content": {
+                            "mod": "over9k-preview",
+                            "props": {
+                              "view": "side"
+                            }
+                          }
+                        }
+                      ],
+                      "active": "files"
+                    }
+                  ],
+                  "size": {
+                    "px": 368
+                  },
+                  "min": 280,
+                  "max": 900,
+                  "hidden": true
                 }
               ],
-              "size": {
-                "px": 368
+              "gap": 8
+            },
+            {
+              "id": "work-right-pad",
+              "type": "block",
+              "content": {
+                "mod": "over9k-resizer",
+                "props": {
+                  "side": "right"
+                }
               },
-              "min": 280,
-              "max": 900,
-              "hidden": true
+              "size": {
+                "px": 8
+              }
             }
-          ],
-          "padding": 8,
-          "gap": 8
+          ]
         },
         {
           "id": "status",
           "type": "block",
           "content": {
-            "mod": "workspace-status"
+            "mod": "over9k-status"
           },
           "size": {
             "px": 28
@@ -211,19 +251,20 @@
     }
   ],
   "background": "canvas",
+  "theme": "over9k",
+  "font": "Geist Mono",
+  "font_size": 12,
+  "font_weight": 300,
+  "font_weight_bold": 400,
   "terminal_padding": [
+    10,
+    4
+  ],
+  "titlebar": "none",
+  "traffic_lights": [
     14,
     12
   ],
-  "divider": {
-    "width": 1,
-    "color": "border"
-  },
-  "titlebar": "none",
-  "traffic_lights": [
-    12,
-    16
-  ],
-  "terminal_menu": "over9k-menu",
-  "preview": "layouts/over9k.svg"
+  "preview": "layouts/over9k.svg",
+  "terminal_menu": "over9k-menu"
 }

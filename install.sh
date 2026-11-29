@@ -121,6 +121,9 @@ if [ "$mode" = uninstall ]; then
   fi
   for d in "$here"/mods/*/; do rm -rf "$mods_dir/$(basename "$d")"; done
   [ "$layout" = yes ] && rm -f "$home_dir/layouts/over9k.json" "$home_dir/layouts/over9k.svg"
+  if [ "$layout" = yes ] && [ -d "$here/themes" ]; then
+    for f in "$here"/themes/*.json; do [ -f "$f" ] && rm -f "$home_dir/themes/$(basename "$f")"; done
+  fi
   [ -f "$home_dir/keys.json" ] && [ -f "$here/keys.json" ] && keys remove
   say "Done. Your to-do lists are still in ${XDG_DATA_HOME:-$HOME/.local/share}/over9k (delete it to remove them too)."
   say "If Over9k's layout was showing, pick another in Herdr's settings."
@@ -172,6 +175,11 @@ if [ "$layout" = yes ]; then
   fi
   cp "$here/layouts/over9k.json" "$here/layouts/over9k.svg" "$home_dir/layouts/"
   say "  Layout: over9k"
+  if [ -d "$here/themes" ]; then
+    mkdir -p "$home_dir/themes"
+    for f in "$here"/themes/*.json; do [ -f "$f" ] && cp "$f" "$home_dir/themes/"; done
+    say "  Theme: over9k"
+  fi
 fi
 [ -f "$here/keys.json" ] && keys add && say "  Key bindings: added (Herdr's earlier keys.json is kept as keys.json.before-over9k)"
 

@@ -12,12 +12,12 @@ import { FolderPick } from "./folder-pick.js";
 import { FilePick } from "./file-pick.js";
 import { makeLogo, dropLogo, logoView } from "./logo.js";
 import { helpTopics } from "./help.js";
-import { props, closeOverlay, openOverlay, theme, shared, setShared, home, appHome, pickFolder, exec, machines, readTextFile, notify, layout } from "herdr";
+import { props, closeOverlay, openOverlay, theme, shared, setShared, home, appHome, pickFolder, exec, machines, readTextFile, notify, layout, run } from "herdr";
 
 export const DEFAULTS = { keepUpToDate: false, handoffRule: false, todos: true, todoLog: true, todoSync: false, timeline: true, preview: true, claudeStatus: false, agyStatus: false, todoFile: false, layout: "expanded", model: true, effort: true, context: true, since: true, cache: true, github: true, dirty: true, sync: true, prs: true, stars: true, issues: true,
   subModel: true, subEffort: true, subContext: true, subTime: true,
   usage: true, usageClaude: true, usageCodex: true, usageGemini: true, checkUpdates: true, logo: null, askIdle: false, translucent: false,
-  voice: false };
+  voice: false, hideSidebarOnCollapse: false };
 // The To-do panel (over9k-todos) and the `todo` command agents use.
 const TODO_ITEMS = [
   ["todos", "To-do", "The To-do panel, and agents keeping each project's list: the rule in CLAUDE.md and AGENTS.md, the todo command (~/.local/bin) and Claude Code's note on each message. Log and Sync are switched per project in the panel's header"],
@@ -76,6 +76,15 @@ const UPDATE = `{
   if [ -n "$4" ]; then git fetch -q --tags origin "$2" && git merge -q --ff-only "$4"
   else git pull -q --no-rebase --ff-only origin "$2"; fi && sh ./install.sh --yes --no-claude --home "$3"
 } 2>&1`;
+function findNode(node, id) {
+  if (node?.id === id) return node;
+  for (const child of node?.children ?? []) {
+    const found = findNode(child, id);
+    if (found) return found;
+  }
+  return null;
+}
+
 // Whether this layout has Over9k's footer, which keeps the layout's look
 // (Options › Look): the standalone sidebar has none.
 function hasFooter(node = layout()) {
@@ -174,6 +183,18 @@ export default class SidebarOptions extends View {
       exec("sh", ["-c", 'mkdir -p "$HOME/.cache/over9k" && echo "$1" > "$HOME/.cache/over9k/voice-popup"', "sh", on]).catch(() => null);
     if (key === "handoffRule" || (key === "locations" && o.handoffRule))
       exec("sh", ["-c", '[ -f "$HOME/$2" ] && sh "$HOME/$2" --rule "$1"', "sh", o.handoffRule ? "on" : "off", HANDOFF_SCRIPT]).catch(() => null);
+    if (key === "hideSidebarOnCollapse") {
+      const sb = findNode(layout(), "sidebar");
+      const ft = findNode(layout(), "sidebar-footer");
+      if (value && sb && !sb.hidden && (sb.size?.px ?? Infinity) < 160) {
+        if ((ft?.size?.px ?? 36) !== 36) run("layout.resize", { id: "sidebar-footer", px: 36 });
+        run("layout.hide", { id: "sidebar" });
+      } else if (!value && sb?.hidden) {
+        if ((ft?.size?.px ?? 36) !== 84) run("layout.resize", { id: "sidebar-footer", px: 84 });
+        run("layout.resize", { id: "sidebar", px: 40 });
+        run("layout.show", { id: "sidebar" });
+      }
+    }
   }
 
   // One page (PAGES): a heading and a line on what it's for, then its settings.
@@ -348,7 +369,9 @@ export default class SidebarOptions extends View {
       .child(div().pt(8).text_size(11).text_color(t.dim).child("Codex and Pi need none. While one is on, it shows instead of any session footer you set up yourself; yours comes back when it's off. Applies to agents you start next."));
     if (this.page === "look") return page
       .child(group("Look", "The window itself. Colours stay your theme's.", true))
-      .child(check(["translucent", "Translucent", "Frosted glass: the sidebar and bars show what's behind the window, blurred. Terminals stay solid. The blur needs macOS, Windows, or a Wayland desktop that does it, such as KDE"]));
+      .child(check(["translucent", "Translucent", "Frosted glass: the sidebar and bars show what's behind the window, blurred. Terminals stay solid. The blur needs macOS, Windows, or a Wayland desktop that does it, such as KDE"]))
+      .child(group("Sidebar", "How the left sidebar behaves when collapsed.", false))
+      .child(check(["hideSidebarOnCollapse", "Hide sidebar when collapsed", "Off: folds into the compact icon rail. On: hides the sidebar completely when collapsed"]));
     if (this.page === "logo") return page
       .child(group("Logo", "Your company's logo in the sidebar's header, in place of Herdr's icon and as high. SVG, PNG or JPEG.", true))
       .child(this.logoSlot(t, o, "light", "Light themes", "#ffffff"))

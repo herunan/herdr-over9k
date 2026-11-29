@@ -50,6 +50,7 @@ if (-not $HerdrHome) { $HerdrHome = $env:HERDR_APP_HOME }
 if (-not $HerdrHome) { $HerdrHome = Join-Path $env:USERPROFILE ".config\herdr-app" }
 $modsDir = Join-Path $HerdrHome "mods"
 $layoutsDir = Join-Path $HerdrHome "layouts"
+$themesDir = Join-Path $HerdrHome "themes"
 # The mods folder as Over9k's scripts get it (forward slashes).
 $modsArg = $modsDir -replace '\\', '/'
 
@@ -123,7 +124,14 @@ if ($Uninstall) {
     Setup @("cleanup") | Out-Null
   }
   foreach ($m in $packageMods) { Remove-Item (Join-Path $modsDir $m.Name) -Recurse -Force -ErrorAction SilentlyContinue }
-  if ($isLayout) { Remove-Item (Join-Path $layoutsDir "over9k.json"), (Join-Path $layoutsDir "over9k.svg") -ErrorAction SilentlyContinue }
+  if ($isLayout) {
+    Remove-Item (Join-Path $layoutsDir "over9k.json"), (Join-Path $layoutsDir "over9k.svg") -ErrorAction SilentlyContinue
+    if (Test-Path (Join-Path $here "themes")) {
+      Get-ChildItem (Join-Path $here "themes") -Filter "*.json" -File | ForEach-Object {
+        Remove-Item (Join-Path $themesDir $_.Name) -ErrorAction SilentlyContinue
+      }
+    }
+  }
   if ($hasKeys -and (Test-Path (Join-Path $HerdrHome "keys.json"))) { Keys "remove" }
   Say "Done. Your to-do lists stay in %USERPROFILE%\.local\share\over9k (delete it to remove them too)."
   Say "If Over9k's layout was showing, pick another in Herdr's settings."
@@ -187,6 +195,11 @@ if ($isLayout) {
   }
   Copy-Item (Join-Path $here "layouts\over9k.json"), (Join-Path $here "layouts\over9k.svg") $layoutsDir -Force
   Say "  Layout: over9k"
+  if (Test-Path (Join-Path $here "themes")) {
+    New-Item -ItemType Directory -Force -Path $themesDir | Out-Null
+    Copy-Item (Join-Path $here "themes\*.json") $themesDir -Force
+    Say "  Theme: over9k"
+  }
 }
 if ($hasKeys) {
   Keys "add"

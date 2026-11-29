@@ -92,7 +92,7 @@ case "$app" in
   codex) agent=codex ;;
   kimi|kimi-code|kimicodecli) agent=kimi ;;
   pi) agent=pi
-      model=$(hc read "$from" --lines 8 2>/dev/null | grep -oE '[^ ]+ • [^ ]+[[:space:]]*$' | tail -n 1 | cut -d ' ' -f 1) ;;
+      model=$(hc read "$from" 2>/dev/null | grep -oE '[^ ]+ • [^ ]+[[:space:]]*$' | tail -n 1 | cut -d ' ' -f 1) ;;
   *) agent=claude
      id=$(jq -r '.id // empty' "$HOME/.cache/over9k/agents/$from.json" 2>/dev/null)
      case "$id" in claude-*|"") ;; *) model=$id ;; esac ;;

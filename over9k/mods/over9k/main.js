@@ -16,6 +16,7 @@ import { v_flex, h_flex } from "gpui-base";
 import { spaces, machines, panes, agents, terminals, setAgentOrder, run, openOverlay, exec, hc, home, appHome, readTextFile, theme, shared, setShared, watchFolder, window, layout, notify, focused, nextCommand } from "herdr";
 import { plan, asks, plural } from "./close-plan.js";
 import { codexTitle, agentTask, isCodex, sentenceCase } from "./agent-name.js";
+import { findFavicon, cacheImage, projectIcon } from "./project-icon.js";
 
 // Python 3 runs as "python3", else "python" (as on Windows): found once.
 let PY = null;
@@ -314,6 +315,7 @@ export default class Spaces extends View {
     this.auto = []; // ~/Code git repos and folders with a CLAUDE.md, AGENTS.md or .claude
     this.tops = new Map(); // a terminal's folder -> its repo's top (else itself)
     this.wts = new Map(); // a linked worktree's top -> its repo's own .git folder
+    this.favicons = new Map(); // local folder -> cached favicon path (or null when none, undefined while looking)
     // A shell's last command: the last prompt line ("❯ make") on its screen,
     // kept once seen (a clear wipes the screen). Shared as terminals.last for
     // the tab bar (over9k-tabs).
@@ -387,7 +389,19 @@ export default class Spaces extends View {
         if (c === "close-tab") { const f = focused(); if (f?.tab) closeAsk({ tabs: [f.tab] }); }
         // Cmd+Tab for agents (over9k-switcher), most recent first.
         if (c === "switcher") { this.trackRecent(); openOverlay({ mod: "over9k-switcher", kind: "dialog", width: 460, height: Math.min(520, 12 + 35 * Math.max(1, agents().length)) }); }
-        if (c === "close-pane") { const f = focused(); if (f?.pane) closeAsk({ panes: [f.pane] }); }
+        if (c === "close-pane") {
+          const f = focused();
+          if (f?.pane) {
+            const paneObj = panes().find((p) => p.pane === f.pane);
+            const tabPanes = panes().filter((p) => p.tab === f.tab);
+            if (!paneObj?.terminal) {
+              if (tabPanes.length <= 1 && f.tab) run("tab.close", { id: f.tab });
+              else run("pane.close", { pane: f.pane });
+            } else {
+              closeAsk({ panes: [f.pane] });
+            }
+          }
+        }
         cx.notify();
       }
     });
@@ -410,8 +424,34 @@ export default class Spaces extends View {
     const due = this.due(now, sp, panes());
     if (due.size) this.refreshGit(due, cx);
     this.resolveTops(cx);
+    this.loadFavicons(sp, cx);
     if (this.wantCommits?.length) this.loadCommits(this.wantCommits, cx);
     if (sp.some((s) => !this.shown.has(s.id))) cx.notify();
+  }
+
+  // Discover local project favicons once per folder in the background (never while rendering).
+  loadFavicons(sp, cx) {
+    const dirs = new Set();
+    for (const s of sp) if (!s.machine && s.folder) dirs.add(s.folder.replace(/\/+$/, ""));
+    for (const g of Object.values(this.git ?? {})) if (g?.top) dirs.add(g.top.replace(/\/+$/, ""));
+    for (const d of this.projects ?? []) if (d) dirs.add(d.replace(/\/+$/, ""));
+    for (const d of this.loose ?? []) if (d) dirs.add(d.replace(/\/+$/, ""));
+    const h = homeDir();
+    for (const dir of dirs) {
+      if (!dir || dir === h || this.favicons.has(dir)) continue;
+      this.favicons.set(dir, undefined);
+      cx.spawn(async (cx) => {
+        const src = await findFavicon(dir, readTextFile).catch(() => null);
+        this.favicons.set(dir, src ? await cacheImage(src) : null);
+        cx.notify();
+      });
+    }
+  }
+
+  iconFor(dir, name, t, opts = {}) {
+    const key = dir ? dir.replace(/\/+$/, "") : null;
+    const fav = key ? this.favicons?.get(key) ?? null : null;
+    return projectIcon(name, fav, t, { home: name === "~" || key === homeDir(), ...opts });
   }
 
   // Closed projects are only looked at while "Not open" is unfolded (each look
@@ -794,10 +834,13 @@ export default class Spaces extends View {
           localStorage.setItem("agents.lastWork", JSON.stringify(this.lastWork));
         }
         // Pi's model, thinking level and context: its footer, per terminal.
+        // Read the visible screen only (no --lines N): in fullscreen mode,
+        // --lines > 0 makes herdr-core run a stitched scroll read that injects
+        // mouse-wheel events and freezes attached keyboard input for 1–5s.
         const pi = {};
         for (const a of agents()) {
           if (!isPi(a)) continue;
-          const r = await hc(["read", a.address, "--lines", "8"]).catch(() => null);
+          const r = await hc(["read", a.address]).catch(() => null);
           const f = piFooter(r?.stdout);
           if (f) pi[a.address] = f;
         }
@@ -1117,7 +1160,7 @@ export default class Spaces extends View {
       // Its two lines sit close (tight line heights), with room above and below.
       // SSH'd elsewhere: lit while its row there is hovered, and hovering it lights that one (sshRows).
       const sshed = this.sshedTo(p.terminal, "self");
-      const row = lit(h_flex().id(`term-${p.terminal}`), this.hoverLink?.source === p.terminal && this.hoverLink).h(two ? 36 : 26).flex_none().pl(4 + indent).pr(8).gap(8).items_center().rounded(7)
+      const row = lit(h_flex().id(`term-${p.terminal}`), this.hoverLink?.source === p.terminal && this.hoverLink).h(two ? 38 : 28).flex_none().pl(8 + indent).pr(8).gap(7).items_center().rounded(7)
         .when(space.active && p.focused && !picked, (el) => el.bg(t.hover))
         .when(picked, (el) => el.bg(t.accent + "38"))
         .hover((s) => s.bg(t.hover))
@@ -1961,10 +2004,10 @@ export default class Spaces extends View {
       const key = `d:${dir}`, name = this.alias(dir), g = this.git[JSON.stringify([null, dir])] ?? null;
       this.vis.push(key);
       const folded = this.agentsFolded.has(key);
-      // On the rail: its avatar (a project's in its colour), then its agents.
-      if (collapsed) return [this.avatar(`loose-${name}`, name, t, { color: projects ? MARK[hue(name)] : null, tip: tilde(dir) })
+      // On the rail: its uniform T3-style project icon, then its agents.
+      if (collapsed) return [this.avatar(`loose-${name}`, name, t, { dir, tip: tilde(dir) })
         .on_mouse_down("right", () => this.folderMenu(dir)), ...this.railAgents(key, t)];
-      const row = h_flex().id(`loose-${name}`).h(collapsed ? 26 : 30).flex_none().px(collapsed ? 0 : 8).gap(9).items_center().rounded(8)
+      const row = h_flex().id(`loose-${name}`).h(collapsed ? 26 : 30).min_w(0).overflow_hidden().flex_none().px(collapsed ? 0 : 8).gap(6).items_center().rounded(8)
         .when(collapsed, (el) => el.justify_center())
         .hover((s) => s.bg(t.hover))
         .when(this.sel.has(key), (el) => el.bg(t.accent + "38"))
@@ -1980,7 +2023,8 @@ export default class Spaces extends View {
         })
         .when(collapsed, (el) => el.text_color(projects ? MARK[hue(name)] : t.foreground).child([...name][0]?.toUpperCase() ?? "?"))
         .when(!collapsed, (el) => el
-          .child(div().flex_shrink(0).max_w(150).truncate().text_color(projects ? MARK[hue(name)] : t.foreground).child(name))
+          .child(this.iconFor(dir, name, t).mr(2))
+          .child(div().flex_shrink(1).min_w(0).truncate().text_color(t.foreground).child(name))
           .when(Boolean(g?.web) && this.frame.options.github, (el) => el.child(this.ghLink(g, t)))
           .when(Boolean(g), (el) => el.children(this.counts(g, t, (cx) => this.showChanges({ name, folder: dir }, cx))))
           .child(h_flex().w(FOLD).flex_none().items_center().justify_center()
@@ -2019,7 +2063,7 @@ export default class Spaces extends View {
         const key = `d:${dir}`, name = this.alias(dir), g = this.git[JSON.stringify([null, dir])] ?? null;
         this.vis.push(key);
         const folded = this.agentsFolded.has(key) && !on;
-        const row = h_flex().id(`worktree-${dir}`).h(rowHeight({ tree: true })).flex_none().px(8).gap(9).items_center().rounded(8)
+        const row = h_flex().id(`worktree-${dir}`).h(rowHeight({ tree: true })).min_w(0).overflow_hidden().flex_none().px(8).gap(6).items_center().rounded(8)
           .hover((s) => s.bg(t.hover))
           .when(this.sel.has(key), (el) => el.bg(t.accent + "38"))
           .on_hover((over, cx) => { if (over) this.hoverSpace = key; else if (this.hoverSpace === key) this.hoverSpace = null; cx.notify(); })
@@ -2033,7 +2077,7 @@ export default class Spaces extends View {
             cx.notify();
           })
           .child(h_flex().flex_none().pl(16).child(svg("mods/workspace-chrome/branch.svg").size(13).text_color(t.dim)))
-          .child(div().flex_shrink(0).max_w(150).truncate().text_color(this.spaceColor(r.w, t) ?? t.foreground).child(name))
+          .child(div().flex_shrink(1).min_w(0).truncate().text_color(this.spaceColor(r.w, t) ?? t.foreground).child(name))
           // Its own files and commits; the repo's pull requests, issues and stars are on the space's row.
           .when(Boolean(g), (el) => el.children(this.counts({ ...g, slug: null }, t, (cx) => this.showChanges({ name, folder: dir }, cx))))
           .child(h_flex().w(FOLD).flex_none().items_center().justify_center()
@@ -2103,14 +2147,14 @@ export default class Spaces extends View {
     const name = this.alias(dir, m);
     const key = m ? `r:${m}:${dir}` : `c:${dir}`;
     if (!m) this.vis.push(key);
-    // On the rail: an outlined avatar; a click opens it, with a terminal.
-    if (collapsed) return this.avatar(`project-${m ?? ""}-${name}`, name, t, { parked: true, tip: m ? `${name} \u00b7 ${m} \u00b7 parked` : `${name} \u00b7 parked` })
+    // On the rail: uniform dimmed project icon; a click opens it, with a terminal.
+    if (collapsed) return this.avatar(`project-${m ?? ""}-${name}`, name, t, { dir: m ? null : dir, parked: true, tip: m ? `${name} \u00b7 ${m} \u00b7 parked` : `${name} \u00b7 parked` })
       .on_click(() => {
         const there = spaces().find((s) => (s.machine ?? null) === m && (s.folder ?? "").replace(/\/+$/, "") === dir);
         return there ? run("space.select", { id: there.id }) : run("space.new", { name, folder: dir, machine: m ?? "" });
       })
       .on_mouse_down("right", () => (m ? this.folderMenu(dir, m) : this.folderMenu(dir)));
-    return h_flex().id(`project-${name}`).h(collapsed ? 26 : 30).flex_none().px(collapsed ? 0 : 8).gap(9).items_center().rounded(8)
+    return h_flex().id(`project-${name}`).h(collapsed ? 26 : 30).min_w(0).overflow_hidden().flex_none().px(collapsed ? 0 : 8).gap(6).items_center().rounded(8)
       .when(collapsed, el => el.justify_center())
       .text_color(t.muted).hover(s => s.bg(t.hover).text_color(t.foreground))
       .when(this.sel.has(key), (el) => el.bg(t.accent + "38"))
@@ -2131,7 +2175,8 @@ export default class Spaces extends View {
       .on_mouse_down("right", () => (m ? this.folderMenu(dir, m) : this.rightClick(`c:${dir}`, () => this.folderMenu(dir))))
       .when(collapsed, el => el.child([...name][0]?.toUpperCase() ?? "?"))
       .when(!collapsed, el => (g => el
-        .child(div().flex_shrink(0).max_w(150).truncate().child(name))
+        .child(this.iconFor(m ? null : dir, name, t, { dim: true }).mr(2))
+        .child(div().flex_shrink(1).min_w(0).truncate().child(name))
         .when(Boolean(g?.web) && this.frame.options.github, el => el.child(this.ghLink(g, t)))
         .when(Boolean(g), el => el.children(this.counts(g, t, (cx) => this.showChanges({ name, folder: dir }, cx))))
         .child(this.tail(g, null, name, t, this.hoverSpace === key && dir))
@@ -2291,7 +2336,7 @@ export default class Spaces extends View {
       .hover((s) => s.text_color(t.foreground))
       .on_click((_e, cx) => { this.agentsBy = id; try { localStorage.setItem("agents.by", id); } catch {} cx.notify(); })
       .child(label);
-    return h_flex().flex_none().h(30).px(8).gap(2).items_center().text_size(11.5)
+    return h_flex().flex_none().h(30).pl(8).pr(0).gap(2).items_center().text_size(11.5)
       .child(chip(null, "All", 0, null))
       .children(FILTERS.map((f) => chip(f.id, f.label, ag.filter((a) => f.has(a.status)).length, t[f.color])))
       .when(this.filter === "agents", (el) => el.child(div().flex_1()).child(h_flex().flex_none().gap(1).p(1).rounded(5).border_1().border_color(t.border).text_size(11)
@@ -2389,9 +2434,9 @@ export default class Spaces extends View {
       const connected = !m || machine?.state === "connected";
       const folded = this.folded.has(m);
       // The heading keeps the arrow (it folds on a click); its + gets the hand.
-      const head = h_flex().id(`machine-${m ?? "local"}`).h(31).flex_none().px(collapsed ? 2 : 8).gap(7).items_center().text_size(11.5).text_color(t.dim)
+      const head = h_flex().id(`machine-${m ?? "local"}`).h(collapsed ? 26 : 31).flex_none().px(collapsed ? 0 : 8).gap(7).items_center().rounded(collapsed ? 7 : 8).text_size(11.5).text_color(t.dim)
         // On the rail: its icon alone, centred (fainter when it's away), its name on hover.
-        .when(collapsed, el => el.justify_center().rounded(6).tooltip(`${m ?? "This computer"}${connected ? "" : " \u00b7 not connected"}${folded ? " \u00b7 folded" : ""}`).when(!connected, el => el.opacity(0.5)))
+        .when(collapsed, el => el.justify_center().tooltip(`${m ?? "This computer"}${connected ? "" : " \u00b7 not connected"}${folded ? " \u00b7 folded" : ""}`).when(!connected, el => el.opacity(0.5)))
         .hover(s => s.bg(t.hover))
         .on_click((_e, cx) => {
           folded ? this.folded.delete(m) : this.folded.add(m);
@@ -2666,10 +2711,13 @@ export default class Spaces extends View {
       })
       .child(
         h_flex()
-          .gap(9)
+          .min_w(0)
+          .overflow_hidden()
+          .gap(6)
           .items_center()
           .when(Boolean(tree), el => el.pl(16).child(svg("mods/workspace-chrome/branch.svg").size(13).text_color(t.dim)))
-          .child(div().flex_shrink(0).max_w(150).truncate().text_color(fill).child(this.title(w)))
+          .when(!tree, el => el.child(this.iconFor(w.machine ? null : (g?.top || w.folder), this.title(w), t, { home: this.title(w) === "~" }).mr(2)))
+          .child(div().flex_shrink(1).min_w(0).truncate().text_color(t.foreground).child(this.title(w)))
           .when(Boolean(g?.web) && !tree && this.frame.options.github, el => el.child(this.ghLink(g, t)))
           .when(Boolean(g), el => el.children(this.counts(g, t, (cx) => this.showChanges({ id: w.id }, cx))))
           .child(this.agentFold(w, t))
@@ -2682,7 +2730,7 @@ export default class Spaces extends View {
   // Right after the name, when the repo is on GitHub: its icon, which opens the repo.
   ghLink(g, t) {
     if (!g?.web) return null;
-    return this.explained(div().id(`web-${g.web}`).flex_none().ml(-5).p(2).rounded(4).cursor_pointer().text_color(t.dim), g,
+    return this.explained(div().id(`web-${g.web}`).flex_none().p(2).rounded(4).cursor_pointer().text_color(t.dim), g,
       `Open in ${HOSTS[g.host].name}`)
       .hover((s) => s.bg(t.hover).text_color(t.foreground))
       .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
@@ -2810,7 +2858,7 @@ export default class Spaces extends View {
       .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
       .on_click((_e, cx) => { cx.stop_propagation(); this.closedSort = id; try { localStorage.setItem("projects.closedSort", id); } catch {} cx.notify(); })
       .child(label);
-    const head = h_flex().id(`projects-closed-${m ?? "local"}`).h(26).flex_none().mt(6).px(collapsed ? 2 : 8).gap(7).items_center().text_size(11).text_color(t.dim)
+    const head = h_flex().id(`projects-closed-${m ?? "local"}`).h(collapsed ? 22 : 26).flex_none().mt(collapsed ? 4 : 6).px(collapsed ? 0 : 8).gap(7).items_center().text_size(11).text_color(t.dim)
       .rounded(7).hover((s) => s.bg(t.hover))
       .on_click((_e, cx) => {
         if (m) {
@@ -2879,34 +2927,29 @@ export default class Spaces extends View {
     });
   }
 
-  // The rail (the sidebar folded with its button) shows the same list small. A
-  // space or a folder is an avatar: its first letter on its colour (`fill`), ringed
-  // when it's the one shown, outlined and dim when it's parked, with a dot on its
-  // corner (`dot`: a colour) when something in it needs you. Hovering names it.
-  avatar(id, name, t, { color = null, active = false, parked = false, small = false, dot = null, tip = name } = {}) {
-    const tint = color ?? t.foreground;
-    return h_flex().id(id).h(small ? 28 : 32).flex_none().items_center().justify_center().cursor_pointer().tooltip(tip)
-      .child(h_flex().relative().size(small ? 22 : 26).flex_none().items_center().justify_center().rounded(7)
-        .border_1().border_color(active ? tint : parked ? t.border : "#00000000")
-        .when(!parked, (el) => el.bg(color ? `${color.slice(0, 7)}30` : t.raised))
-        .text_size(small ? 11 : 12.5).font_semibold().text_color(parked ? t.dim : tint)
-        .child([...name][0]?.toUpperCase() ?? "?")
-        .when(Boolean(dot), (el) => el.child(div().absolute().top(-3).right(-3).size(8).rounded(4).bg(dot))));
+  // The rail (the sidebar folded with its button): uniform 28x28 centered icon grid
+  // aligned dead-center between the window left edge and the main pane card (10px each side).
+  avatar(id, name, t, { dir = null, active = false, parked = false, small = false, dot = null, tip = name } = {}) {
+    const iconSize = small ? 16 : 19;
+    return h_flex().id(id).h(28).flex_none().items_center().justify_center().cursor_pointer().tooltip(tip)
+      .child(h_flex().relative().size(28).flex_none().items_center().justify_center().rounded(7)
+        .when(active, (el) => el.bg(t.selected))
+        .hover((s) => s.bg(active ? t.selected : t.hover))
+        .child(this.iconFor(dir, name, t, { size: iconSize, dim: parked, home: name === "~" }))
+        .when(Boolean(dot), (el) => el.child(div().absolute().top(2).right(2).size(5).rounded_full().bg(dot))));
   }
 
   // A space on the rail: a click shows it, a right-click opens its menu.
-  compact({ w, tree }, t) {
+  compact({ w, g, tree }, t) {
     const name = this.title(w);
-    return this.avatar(`space-${w.id}`, name, t, { color: this.spaceColor(w, t), active: w.active, small: Boolean(tree),
+    return this.avatar(`space-${w.id}`, name, t, { dir: w.machine ? null : (g?.top || w.folder), active: w.active, small: Boolean(tree),
       dot: w.status === "blocked" ? t.blocked : w.status === "done" ? (t.done ?? t.accent) : null, tip: w.machine ? `${name} \u00b7 ${w.machine}` : name })
       .on_click(() => run("space.select", { id: w.id }))
       .on_mouse_down("right", () => this.menu(w));
   }
 
-  // The agents under a space or folder (key) on the rail: each its program's icon,
-  // then its state (a spinner while it works, a dot when it needs you or is done),
-  // lit when it's the one in front. Hovering names it and says its state; a click
-  // goes to it. What an agent started itself isn't listed (as in termRows).
+  // The agents under a space or folder (key) on the rail: uniform 28x28 centered slot with
+  // an 17x17 agent icon (visually balanced with the 19x19 project icon) and a corner state badge.
   railAgents(key, t) {
     const { byPane } = this.frame;
     const live = new Map((this.frame.terms ?? []).filter((k) => k.state === "live").map((k) => [k.address, k]));
@@ -2914,17 +2957,21 @@ export default class Spaces extends View {
     const says = { working: "working", blocked: "needs you", done: "done", idle: "idle" };
     return (this.frame.groups.get(key) ?? []).filter(({ p }) => byPane.get(p.pane) && this.passes(byPane.get(p.pane)) && !child(p.terminal)).map(({ p, space, tab }) => {
       const a = byPane.get(p.pane), prog = (a ?? p).program;
-      return h_flex().id(`rail-${p.terminal}`).h(24).flex_none().gap(3).items_center().justify_center().rounded(6).cursor_pointer()
+      const focused = space.active && p.focused;
+      return h_flex().id(`rail-${p.terminal}`).h(28).flex_none().items_center().justify_center().cursor_pointer()
         .tooltip(`${agentName(a, tab, p.cwd)}${says[a.status] ? ` \u00b7 ${says[a.status]}` : ""}`)
-        .when(space.active && p.focused, (el) => el.bg(t.hover))
-        .hover((s) => s.bg(t.hover))
         .on_click(() => { if (!space.active) run("space.select", { id: space.id }); run("pane.focus", { pane: p.pane }); })
         .on_mouse_down("right", (_e, cx) => {
           cx.stop_propagation();
           openOverlay({ mod: "over9k-menu", kind: "popup", width: 220, height: 300, props: { tab: "pane", target: { pane: p.pane, terminal: p.terminal } } });
         })
-        .child(progIcon(prog, t, 14))
-        .child(h_flex().w(9).flex_none().justify_center().child(this.mark(a, t, 9)));
+        .child(h_flex().relative().size(28).flex_none().items_center().justify_center().rounded(7)
+          .when(focused, (el) => el.bg(t.selected))
+          .hover((s) => s.bg(focused ? t.selected : t.hover))
+          .child(progIcon(prog, t, 17))
+          .when(a.status === "working", (el) => el.child(div().absolute().bottom(2).right(2).size(5).rounded_full().bg(t.working)))
+          .when(a.status === "blocked", (el) => el.child(div().absolute().bottom(2).right(2).size(5).rounded_full().bg(t.blocked)))
+          .when(a.status === "done", (el) => el.child(div().absolute().bottom(2).right(2).size(5).rounded_full().bg(t.done))));
     });
   }
 
@@ -2972,19 +3019,16 @@ export default class Spaces extends View {
     const alive = new Set([...sp.map((s) => `s:${s.id}`), ...ps.map((p) => `p:${p.pane}`), ...this.loose.map((d) => `d:${d}`), ...this.projects.map((d) => `c:${d}`), ...this.subPicks.keys()]);
     for (const k of this.sel) if (!alive.has(k)) this.sel.delete(k);
     const none = this.filter && !this.frame.ag.some((a) => this.passes(a));
-    return v_flex().size_full().min_h(0).bg(t.chrome).text_size(13)
-      // Folded on macOS: the header hides its sidebar button there (the window's
-      // buttons fill the rail), so the rail gets one, back to the width it had.
-      .when(collapsed && window()?.platform === "macos", (el) => el.child(h_flex().h(30).flex_none().items_center().justify_center()
-        .child(h_flex().id("over9k-unfold").size(26).items_center().justify_center().rounded(6).cursor_pointer().text_color(t.muted)
-          .hover((s) => s.bg(t.hover).text_color(t.foreground))
-          .on_click(() => { setShared("sidebar.collapsed", false); run("layout.resize", { id: "sidebar", px: shared("sidebar.width") ?? 268 }); })
-          .child(svg("mods/workspace-chrome/sidebar.svg").size(15)))))
+    return v_flex().id("over9k-spaces").size_full().min_h(0).bg(t.chrome).text_size(13)
       .when(!collapsed, (el) => el.child(this.filterBar(t)))
       .when(Boolean(none), (el) => el.child(div().px(16).py(6).text_size(12).text_color(t.dim).child(FILTERS.find((f) => f.id === this.filter)?.empty ?? "")))
-      .child(v_flex().id("spaces-scroll").flex_1().min_h(0).px(collapsed ? 4 : 8).pb(14).overflow_y_scrollbar().mode("always")
-        .on_mouse_up("left", (_e, cx) => { this.pressed = null; cx.notify(); })
-        .children(list))
+      .child(collapsed
+        ? v_flex().id("spaces-scroll-rail").flex_1().min_h(0).pl(10).pr(2).pt(2).pb(10).gap(3).overflow_y_scroll()
+          .on_mouse_up("left", (_e, cx) => { this.pressed = null; cx.notify(); })
+          .children(list)
+        : v_flex().id("spaces-scroll").flex_1().min_h(0).pl(8).pr(0).pb(14).gap(4).overflow_y_scrollbar().mode("scrolling")
+          .on_mouse_up("left", (_e, cx) => { this.pressed = null; cx.notify(); })
+          .children(list))
       // On its own (no Over9k footer in this window): its help and options here.
       .when(!collapsed && !hasMod(layout(), "over9k-footer"), (el) => el.child(h_flex().id("over9k-options-row").h(32).flex_none().mx(8).mb(6).px(8).gap(9)
         .items_center().rounded(7).cursor_pointer().text_color(t.muted).border_t(1).border_color(t.border)

@@ -14,6 +14,8 @@ SKIP = {"gpui-kit.d.ts", "herdr.d.ts", "jsconfig.json", "__pycache__"}
 LAYOUT_KEYS = json.load(open(os.path.join(ROOT, "over9k", "keys.json")))
 # macOS: Cmd where it expects it (keys.macos.json; the installers pick it there).
 LAYOUT_KEYS_MAC = json.load(open(os.path.join(ROOT, "over9k", "keys.macos.json")))
+SIDEBAR_KEYS = {k: v for k, v in LAYOUT_KEYS.items() if k != "layout:over9k"}
+SIDEBAR_KEYS_MAC = {k: v for k, v in LAYOUT_KEYS_MAC.items() if k != "layout:over9k"}
 
 SHARES = {
     # The sidebar, with every overlay it opens (menus, dialogs, Help & Options).
@@ -22,8 +24,8 @@ SHARES = {
                  "over9k-close", "over9k-handoff", "over9k-panel", "over9k-switcher", "over9k-search",
                  "over9k-options"],
         "place": {"over9k": {"place": "left", "size": 268}},
-        "keys": LAYOUT_KEYS,
-        "keys_macos": LAYOUT_KEYS_MAC,
+        "keys": SIDEBAR_KEYS,
+        "keys_macos": SIDEBAR_KEYS_MAC,
     },
     # The + menu on a key: start agents and CLIs, resume chats, local models.
     "over9k-launcher": {
