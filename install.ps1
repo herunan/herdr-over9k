@@ -118,7 +118,6 @@ $packageMods = Get-ChildItem (Join-Path $here "mods") -Directory
 if ($Uninstall) {
   Say "Removing Over9k from $HerdrHome"
   # Only what this install set up.
-  # (Without jq the to-do rule and the todo command still go; only the hooks need it.)
   if ($sh) {
     if (Has "over9k-todos") { Setup @("todo", "off", $modsArg) | Out-Null }
     Setup @("cleanup") | Out-Null
