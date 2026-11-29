@@ -43,7 +43,9 @@ def alive(pid):
         return False
 
 
-WHERE = os.path.join(HOME, ".cache", "over9k", "claude-terminals.json")
+# One per herdr-core: another one (HC_SESSION) has terminals of its own.
+SESSION = re.sub(r"[^\w.-]", "_", os.environ.get("HC_SESSION", ""))
+WHERE = os.path.join(HOME, ".cache", "over9k", f"claude-terminals{'-' + SESSION if SESSION else ''}.json")
 WIN = {}  # this run's: "known" (WHERE's content), "pids" (herdr-core's answer), "seen"
 
 
