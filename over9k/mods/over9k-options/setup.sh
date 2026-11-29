@@ -3,6 +3,8 @@
 # install.sh sets up. Linux, macOS, and Windows through Git Bash.
 #   setup.sh status on|off <mods>     Over9k's optional Claude Code status line (yours kept aside)
 #   setup.sh agy on|off <mods>        Antigravity's status line and title, the same way
+#   setup.sh voice on|off <mods>      Superwhisper's hook through over9k's voice-hook.sh
+#                                     (env CLAUDE_HOOK), so each agent's mic switches it
 #   setup.sh cleanup                  takes out what earlier versions of Over9k added
 #   setup.sh todo on|off <mods>       the to-do rule (CLAUDE.md, AGENTS.md), the `todo`
 #                                     command (~/.local/bin) and its hook (UserPromptSubmit)
@@ -53,6 +55,18 @@ case "$cmd" in
       edit '.statusLine = $w[0]' --slurpfile w "$was" && rm -f "$was"
     else
       edit "if ((.statusLine.command // \"\") | $ours) then del(.statusLine) else . end"
+    fi
+    exit 0 ;;
+  voice)
+    # Superwhisper's Claude Code plugin runs ${CLAUDE_HOOK:-its own hook}: on
+    # points that at voice-hook.sh (each agent's mic, Options' defaults); off
+    # takes it out again, only when it's ours.
+    ours='test("over9k[^/\"]*/voice-hook\\.sh")'
+    case "$mods" in *voice-hook.sh) script=$mods ;; *) script="$mods/over9k/voice-hook.sh" ;; esac
+    if [ "$on" = on ]; then
+      edit '.env.CLAUDE_HOOK = $c' --arg c "$script"
+    else
+      edit "if ((.env.CLAUDE_HOOK // \"\") | $ours) then del(.env.CLAUDE_HOOK) | (if .env == {} then del(.env) else . end) else . end"
     fi
     exit 0 ;;
   agy)

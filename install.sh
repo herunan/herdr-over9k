@@ -5,7 +5,7 @@
 #   sh install.sh              install the Over9k layout, or update it (settings are kept)
 #   sh install.sh <mod>        only one Over9k mod, for your own layout: over9k-sidebar,
 #                              over9k-launcher, over9k-todo, over9k-timeline,
-#                              over9k-usage or over9k-switcher
+#                              over9k-usage, over9k-preview or over9k-switcher
 #   sh install.sh [<mod>] --uninstall  remove it again (mods, layout, key bindings and
 #                              Claude Code pieces; your to-do lists stay)
 # Options:

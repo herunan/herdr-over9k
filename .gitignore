@@ -8,3 +8,6 @@ __pycache__/
 *.pyc
 *.before-over9k
 *.before-update
+# Frames the Preview writes while it runs.
+over9k/mods/over9k-preview-screen/*.jpg
+over9k-preview/mods/over9k-preview-screen/*.jpg

@@ -341,6 +341,16 @@ export default class Spaces extends View {
     // files; no status line), Antigravity's status line its own (optional).
     this.info = {};
     this.infoDir = `${homeDir()}/.cache/over9k/agents`;
+    // With Superwhisper here, its Claude Code hook goes through voice-hook.sh
+    // (setup.sh voice), so Options › Voice decides whether it pops up in Herdr.
+    cx.spawn(async () => {
+      if (await readTextFile("/Applications/superwhisper.app/Contents/Resources/claude-hook").catch(() => null) == null) return;
+      const set = await readTextFile(`${homeDir()}/.claude/settings.json`).catch(() => null);
+      let ours = false;
+      try { ours = /voice-hook\.sh/.test(JSON.parse(set ?? "{}").env?.CLAUDE_HOOK ?? ""); } catch {}
+      const mods = `${appHome().replace(/\\/g, "/")}/mods`;
+      if (!ours) await exec("sh", [`${mods}/over9k-options/setup.sh`, "voice", "on", mods]).catch(() => null);
+    });
     // Pi's info, from its footer on screen; models other than an agent's own
     // (Pi's model list: name and server), and the effort each local server runs at.
     this.piInfo = {};

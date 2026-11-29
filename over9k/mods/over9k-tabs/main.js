@@ -2,7 +2,7 @@
 // over9k-close / over9k-menu (terminals and agents, not tabs).
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { spaces, panes, agents, run, openOverlay, theme, window, shared, layout, settings } from "herdr";
+import { spaces, panes, agents, run, openOverlay, theme, window, shared, setShared, layout, settings, home, readTextFile, exec, checking } from "herdr";
 import { plan, asks } from "./close-plan.js";
 import { agentTask } from "./agent-name.js";
 
@@ -25,8 +25,50 @@ function find(node, id) {
   return null;
 }
 
+// "3000" and "localhost:3000" are this computer; a bare domain is https (as
+// over9k-preview's bar reads an address).
+function address(text) {
+  const s = (text ?? "").trim();
+  if (!s) return null;
+  if (/^\d{2,5}(\/.*)?$/.test(s)) return `http://localhost:${s}`;
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(s) || /^(about|data|file):/i.test(s)) return s;
+  if (/^(localhost|127\.|0\.0\.0\.0|\[::1\]|10\.|192\.168\.|[^/]*\.local(host)?\b)/i.test(s) || /^[^/.]+(:\d+)?(\/|$)/.test(s)) return `http://${s}`;
+  return `https://${s}`;
+}
+
 export default class Tabs extends View {
-  init() {
+  init(_props, cx) {
+    // A request from over9k-preview's preview.sh (an agent's, usually): the
+    // page, or "app", for the space its folder is in, shown beside the panes or
+    // in full when that space is the one on show.
+    const REQUEST = `${home()}/.cache/over9k/preview-request.json`;
+    if (!checking()) cx.timer.every(1000, (cx) => {
+      if (this.asking) return;
+      this.asking = true;
+      cx.spawn(async () => {
+        try {
+          const text = await readTextFile(REQUEST).catch(() => null);
+          if (!text) return;
+          await exec("rm", ["-f", REQUEST]);
+          const r = JSON.parse(text), all = spaces();
+          const inside = (p) => p.folder && !p.machine && (r.folder === p.folder || String(r.folder).startsWith(`${p.folder.replace(/\/$/, "")}/`));
+          const space = all.filter(inside).sort((a, b) => b.folder.length - a.folder.length)[0] ?? all.find((p) => p.active);
+          if (!space) return;
+          const st = shared("over9k.preview") ?? {}, view = r.view === "full" || r.view === "side" ? r.view : st.mode === "full" ? "full" : "side";
+          const mine = r.target === "app" ? { source: "app" } : { source: "web", url: address(r.target) };
+          setShared("over9k.preview", { ...st, mode: view, spaces: { ...(st.spaces ?? {}), [space.id]: { ...(st.spaces?.[space.id] ?? {}), ...mine } } });
+          if (!space.active) return;
+          const root = layout();
+          if (view === "full" && find(root, "work-main")) {
+            if (find(root, "panel-body")?.active === "preview") run("layout.hide", { id: "panel" });
+            run("layout.select", { stack: "work-main", child: "preview-full" });
+          } else {
+            run("layout.select", { stack: "work-main", child: "main" });
+            run("layout.select", { stack: "panel-body", child: "preview" }); run("layout.show", { id: "panel" });
+          }
+        } catch {} finally { this.asking = false; }
+      });
+    });
     this.pressed = null;
     this.shown = undefined; // the panel last seen showing (its id, null when closed), set on first render
     this.timelineAt = 0; // when the Timeline button was last clicked to open it
@@ -101,6 +143,27 @@ export default class Tabs extends View {
       if (this.shown) run("layout.select", { stack: "panel-body", child: this.shown });
       else run("layout.hide", { id: "panel" });
     } else this.shown = showing;
+    // The Preview (over9k-preview): beside the panes, in the side panel, or in
+    // full in their place (the other child of the "work-main" stack). Its button
+    // opens the one used last and closes whichever shows.
+    const previewOn = (shared("sidebar.options") ?? {}).preview !== false;
+    const workMain = find(root, "work-main");
+    const previewSide = showing === "preview", previewFull = workMain?.active === "preview-full";
+    if (!previewOn && previewSide) run("layout.hide", { id: "panel" });
+    if (!previewOn && previewFull) run("layout.select", { stack: "work-main", child: "main" });
+    const previewButton = () => {
+      const on = previewSide || previewFull;
+      return h_flex().id("panel-preview").h(26).px(8).gap(5).flex_none().items_center().rounded(6)
+        .text_size(12).bg(on ? t.selected : t.chrome).text_color(on ? t.foreground : t.muted)
+        .hover(s => s.bg(t.hover)).on_mouse_down("left", stop)
+        .on_click(() => {
+          if (previewFull) run("layout.select", { stack: "work-main", child: "main" });
+          if (previewSide) run("layout.hide", { id: "panel" });
+          if (on) return;
+          if (workMain && (shared("over9k.preview") ?? {}).mode === "full") return run("layout.select", { stack: "work-main", child: "preview-full" });
+          run("layout.select", { stack: "panel-body", child: "preview" }); run("layout.show", { id: "panel" });
+        }).child(svg("mods/over9k-preview/icons/preview.svg").size(14)).child("Preview");
+    };
     // One side panel for the window: Files, Changes or To-do stays as you left it
     // when you switch space, tab or pane (Herdr's tabs remember it per space).
     const panelButton = (id, label, icon) => {
@@ -127,6 +190,8 @@ export default class Tabs extends View {
       .when(todosOn, el => el.child(panelButton("todos", "To-do", "mods/workspace-chrome/circle-check.svg")))
       // Your prompts in the agent you're in, as a timeline (over9k-prompts).
       .when(timelineOn, el => el.child(panelButton("prompts", "Timeline", "mods/over9k-prompts/timeline.svg")))
+      // What you're building, live: a web page or a simulator (over9k-preview).
+      .when(previewOn && Boolean(find(body, "preview")), el => el.child(previewButton()))
       .when(w?.buttons, el => el.child(button("minimize", w.platform === "windows" ? svg("mods/over9k-tabs/win-min.svg").size(16) : "−", () => run("window.minimize")))
         .child(button("maximize", w.platform === "windows" ? svg(`mods/over9k-tabs/${w.maximized ? "win-restore" : "win-max"}.svg`).size(16) : "□", () => run("window.maximize")))
         .child(button("close-window", w.platform === "windows" ? svg("mods/over9k-tabs/win-close.svg").size(16) : svg("mods/pane/close.svg").size(13), () => run("window.close"))));

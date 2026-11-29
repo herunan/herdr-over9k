@@ -4,6 +4,11 @@ What's new in each release of Over9k, newest first. Over9k help & options shows
 the entries of the releases you don't have yet, next to its Update button, so
 each one is a single line that reads on its own.
 
+## Unreleased
+
+- Voice: tick Options › Voice and Superwhisper pops up when a Claude Code agent finishes, without holding it up; what you say is sent as your message
+- Preview: your web app, or an iOS simulator or Android emulator, live beside the panes or in full; click, scroll and type in it
+
 ## 0.2.1
 
 - Fix: Translucent stays on after an update (it went solid until switched off and on)

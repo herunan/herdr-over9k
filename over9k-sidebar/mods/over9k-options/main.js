@@ -14,9 +14,10 @@ import { makeLogo, dropLogo, logoView } from "./logo.js";
 import { helpTopics } from "./help.js";
 import { props, closeOverlay, openOverlay, theme, shared, setShared, home, appHome, pickFolder, exec, machines, readTextFile, notify, layout } from "herdr";
 
-export const DEFAULTS = { keepUpToDate: false, handoffRule: false, todos: true, todoLog: true, todoSync: false, timeline: true, claudeStatus: false, agyStatus: false, todoFile: false, layout: "expanded", model: true, effort: true, context: true, since: true, cache: true, github: true, dirty: true, sync: true, prs: true, stars: true, issues: true,
+export const DEFAULTS = { keepUpToDate: false, handoffRule: false, todos: true, todoLog: true, todoSync: false, timeline: true, preview: true, claudeStatus: false, agyStatus: false, todoFile: false, layout: "expanded", model: true, effort: true, context: true, since: true, cache: true, github: true, dirty: true, sync: true, prs: true, stars: true, issues: true,
   subModel: true, subEffort: true, subContext: true, subTime: true,
-  usage: true, usageClaude: true, usageCodex: true, usageGemini: true, checkUpdates: true, logo: null, askIdle: false, translucent: false };
+  usage: true, usageClaude: true, usageCodex: true, usageGemini: true, checkUpdates: true, logo: null, askIdle: false, translucent: false,
+  voice: false };
 // The To-do panel (over9k-todos) and the `todo` command agents use.
 const TODO_ITEMS = [
   ["todos", "To-do", "The To-do panel, and agents keeping each project's list: the rule in CLAUDE.md and AGENTS.md, the todo command (~/.local/bin) and Claude Code's note on each message. Log and Sync are switched per project in the panel's header"],
@@ -44,7 +45,7 @@ const SUB_ITEMS = [
   ["subTime", "Running for"],
 ];
 // Options' pages (the navigator on the left).
-const PAGES = [["folders", "Folders"], ["spaces", "Space rows"], ["agents", "Agent rows"], ["subs", "Subagent rows"], ["usage", "Usage"], ["todos", "To-do"], ["timeline", "Timeline"], ["claude", "Session footers"], ["look", "Look"], ["logo", "Logo"]];
+const PAGES = [["folders", "Folders"], ["spaces", "Space rows"], ["agents", "Agent rows"], ["subs", "Subagent rows"], ["usage", "Usage"], ["todos", "To-do"], ["timeline", "Timeline"], ["preview", "Preview"], ["voice", "Voice"], ["claude", "Session footers"], ["look", "Look"], ["logo", "Logo"]];
 // The usage section above Settings (over9k-usage): whether it shows, and which services.
 const USAGE_ITEMS = [
   ["usage", "Show usage", "Limits per service, above Settings"],
@@ -58,6 +59,8 @@ const USAGE_ITEMS = [
 // ~/.pi/agent/AGENTS.md and ~/.kimi-code/AGENTS.md; only the switch below (or
 // changing a folder while it's on) runs it.
 const HANDOFF_SCRIPT = ".local/share/over9k/handoff.sh";
+// Superwhisper's Claude Code hook (its plugin's default), whose file says it's installed.
+const SUPERWHISPER_HOOK = "/Applications/superwhisper.app/Contents/Resources/claude-hook";
 // What Hand off project work does (on this computer or another).
 const HANDOFF = "Chats outside a project pass project work to a new agent in it. Adds a rule to CLAUDE.md and AGENTS.md";
 // Update ($1 the clone Over9k was installed from, $2 its branch, $3 Herdr's
@@ -141,6 +144,8 @@ export default class SidebarOptions extends View {
       };
       this.dirty = true;
     }).catch(() => null);
+    // Superwhisper with its Claude Code hook (a small script): Voice shows only then.
+    readTextFile(SUPERWHISPER_HOOK).then((text) => { this.swHere = text != null; this.dirty = true; }).catch(() => null);
     // Antigravity's (its own settings.json): whether its status line is Over9k's.
     readTextFile(`${home()}/.gemini/antigravity-cli/settings.json`).then((text) => {
       this.agyHere = text != null;
@@ -164,6 +169,9 @@ export default class SidebarOptions extends View {
       if (r?.code === 4) notify({ title: "Over9k needs jq", body: "Install jq (jqlang.org) for this switch, then try again.", level: "warning" });
       this.readClaude();
     }).catch(() => null);
+    // Superwhisper's pop-up for agents in Herdr (voice-hook.sh reads it).
+    if (key === "voice")
+      exec("sh", ["-c", 'mkdir -p "$HOME/.cache/over9k" && echo "$1" > "$HOME/.cache/over9k/voice-popup"', "sh", on]).catch(() => null);
     if (key === "handoffRule" || (key === "locations" && o.handoffRule))
       exec("sh", ["-c", '[ -f "$HOME/$2" ] && sh "$HOME/$2" --rule "$1"', "sh", o.handoffRule ? "on" : "off", HANDOFF_SCRIPT]).catch(() => null);
   }
@@ -318,9 +326,20 @@ export default class SidebarOptions extends View {
       .child(group("Usage", "Each service's 5-hour and weekly limits. Green, yellow from 50%, red from 80%. Click a row for every limit, and a limit to make it that row's headline.", true))
       .children(USAGE_ITEMS.map(check))
       .child(needs("usage", "Claude's and Gemini's limits need their session footer."));
+    // Superwhisper's pop-up (voice-hook.sh in front of its hook), and per agent
+    // the sidebar's mic.
+    if (this.page === "voice") return page
+      .child(group("Voice", "Answer your agents by voice.", true))
+      .when(Boolean(this.swHere), (el) => el
+        .child(check(["voice", "Superwhisper pop-up", "When a Claude Code agent finishes, answer it by voice"])))
+      .when(!this.swHere, (el) => el.child(div().pt(4).text_size(12).text_color(t.dim).child("Needs Superwhisper (superwhisper.com) and its Claude Code plugin, on macOS.")));
     if (this.page === "timeline") return page
       .child(group("Timeline", "Your prompts in the agent you're in, in the right panel: what it did, how long it worked, when it finished, tokens.", true))
       .child(check(["timeline", "Timeline", "On: the Timeline button and panel. Off: both hidden"]));
+    if (this.page === "preview") return page
+      .child(group("Preview", "What you're building, live: a web page in a browser of its own, or an iOS simulator or Android emulator. Beside the panes or in full, and you click, scroll and type in it.", true))
+      .child(check(["preview", "Preview", "On: the Preview button and panel. Off: both hidden"]))
+      .child(div().pt(8).text_size(11).text_color(t.dim).child("Web needs Chrome, Chromium, Brave or Edge. iOS needs Xcode and Node (macOS); Android, the Android SDK and Node."));
     if (this.page === "claude") return page
       .child(group("Session footers", "The line under an agent's prompt. Agent rows, subagent rows and Usage read each agent directly: its files, or the session footer it already shows. Some details only reach a session footer, so those agents need Over9k's.", true))
       .child(check(["claudeStatus", "Claude Code", "Needed for Claude's 5-hour and weekly limits (or API spend) in Usage."]))

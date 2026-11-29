@@ -10,7 +10,7 @@ every row is yours to customise.
 
 ![Over9k](preview.png)
 
-Its six parts, each also shared on its own:
+Its seven parts, each also shared on its own (Preview, the seventh, is described below):
 
 | | |
 |---|---|
@@ -78,15 +78,18 @@ Left to right. All colours are theme names (`canvas`, `chrome`, `background`,
   - **Tabs**, 42px (`over9k-tabs`, a copy of Herdr's own tab bar): the space's
     tabs as pills, each with its program's icon, status and a close ×, then a +.
     On the right are Herdr's Files and Changes buttons, plus the two Over9k adds,
-    To-do and Timeline. Each is a 14px icon and label, the open one on
+    To-do, Timeline and Preview. Each is a 14px icon and label, the open one on
     `selected`. Drags the window.
   - **Body**, 8px padding and gap:
     - **The active tab's panes:** cards with a 10px radius, a 1px `border` (or
       1px `accent` for the focused one) and Herdr's `pane` header, 30px, always
       shown.
     - **The side panel**, 368px (280 to 900), hidden until a panel button opens
-      it. It's a stack of Files, Changes, To-do (`over9k-todos`) and Timeline
-      (`over9k-prompts`).
+      it. It's a stack of Files, Changes, To-do (`over9k-todos`), Timeline
+      (`over9k-prompts`) and Preview (`over9k-preview`, props `{view: "side"}`).
+    - **The panes' place is a stack too** (`work-main`): the tab's panes
+      (`main`) or the Preview in full (`preview-full`, `over9k-preview` with
+      props `{view: "full"}`).
   - **Status bar**, 28px: Herdr's `workspace-status`.
 
 **To-do panel:**
@@ -100,6 +103,41 @@ Left to right. All colours are theme names (`canvas`, `chrome`, `background`,
   the due time or done time in 11px, and in All the project's name, flush right.
 - A foldable **Done** section with Clear on the right, then "From TODO.md"
   suggestions.
+
+**Preview** (`over9k-preview`), the same view beside the panes and in full, on
+`background` with 8px padding and an 8px gap:
+- **A 30px bar** of 26px icon buttons (14px lucide-style icons, `muted`, `hover`
+  behind the one under the pointer, half opacity when they can't act), each
+  with a tooltip:
+  - **Web | App**, two 22px cells in a 1px `border` capsule on `chrome`, the
+    picked one on `raised` (a globe, a phone).
+  - **Web:** Back, Forward, Reload, the **address** (filling the row: 30px, 8px
+    radius, `surface`, 1px `border`, 12.5px text, placeholder
+    `localhost:3000`, shown without `http://`), Phone size (on: `selected`),
+    Open in your browser.
+  - **App:** Stop (`ansi1` on hover), the **device picker** (filling the row,
+    like the address: a status tick, `iPhone 17 • iOS 27.2`, up-down chevrons),
+    Home, Lock, Volume, Rotate, and on iOS Keyboard.
+  - Last, in the layout only: **Show in full** / **Show beside the panes**, and
+    **Close**.
+  - Under 460px wide the bar wraps: for Web the address gets a second row (and
+    Forward goes); for App the picker (with Stop) gets a second row and the
+    device's buttons a third, centred.
+- **Web's page** fills the rest in a 1px `border`, 8px-radius frame, at the
+  frame's own size (a phone's, 390×844, scaled down to fit and centred on
+  `surface`, with Phone size on). Instead of the page, one centred 12px `dim`
+  line: `Opening localhost:5173…`, or `Can't reach localhost:5173. Start its
+  server and it shows here.` With no address: a globe, "Preview a web app",
+  "Type its address above: 3000 is enough for localhost:3000.", then "Running
+  in <project>" and a 28px chip per dev server listening from inside the
+  project's folder (`localhost:5173` and the program's name).
+- **App's phone**, centred in the rest: a `#1c1c1e` bezel with a 1px `#3a3a3c`
+  border and 5px padding around the screen, which keeps the frame's aspect
+  ratio and has corners of 13% of its shorter side. Instead of the screen, a
+  black rounded rectangle with one 12px `dim` line (`Booting Pixel 6…`, `Pick a
+  device above`, …). The picker's menu drops over the view: devices by
+  platform, a green dot on running ones, a check on the picked one, and for a
+  running iOS simulator **Repair input**.
 
 **Timeline panel:**
 - A 42px header: "Timeline", an "N prompts" badge, then the agent's name and
@@ -158,6 +196,42 @@ Left to right. All colours are theme names (`canvas`, `chrome`, `background`,
 - **Panel buttons** toggle the side panel. Timeline opens only from its own
   button: if anything else turns the panel to it, the tab bar puts the previous
   panel back.
+- **Preview:**
+  - The tab bar's **Preview** button opens it where it was last used (beside
+    the panes at first) and closes whichever shows. The bar's own button moves
+    it between the two; in full, switching tab or space brings the panes back.
+  - Each space keeps its source (Web or App), its address and Phone size
+    (shared `over9k.preview`); the device picked is one for all.
+  - **Web** runs one headless Chrome (or Chromium, Brave, Edge) for every view,
+    with its own profile (`~/.cache/over9k/preview-chrome`) and its DevTools
+    port on 127.0.0.1 (19339); each view is a tab in it, and it quits with the
+    last. The mod talks to the tab over a WebSocket: `Page.startScreencast`
+    sends a JPEG whenever the page changes, and the mouse, wheel and keys go
+    back with `Input.dispatchMouseEvent` / `dispatchKeyEvent`, at the page's
+    own CSS pixels. The page is as large as its frame, at up to the screen's
+    pixel density (capped near 3.2M pixels a frame). Cmd (Ctrl off macOS) +C,
+    X, V, A, Z, R, L, [ and ] copy, cut, paste (through Herdr's clipboard),
+    select all, undo, reload, go to the address, and go back and forward.
+  - A page that can't be reached is tried again every 2 seconds, so it shows
+    as soon as its server is up. Where the page goes by itself (a link, a
+    redirect), the address and the space follow.
+  - **App** lists iOS simulators (`xcrun simctl`, macOS) and Android emulators
+    (the SDK's `emulator -list-avds`), boots the picked one (Android without a
+    window), and streams it: iOS through `npx serve-sim`, Android through
+    `android-stream.mjs` (Node), both as a multipart stream on 127.0.0.1.
+    Click taps, drag swipes, the wheel scrolls, keys type. This half is Herdr
+    Simulator's (github.com/alok-debnath/herdr-simulator, MIT).
+  - **Frames are files:** each goes to `mods/over9k-preview-screen/<view>-N.jpg`
+    (a ring of 10 per view, at most one every 30 ms), and moves to the top of a
+    stack of `image()`s 140 ms later, once Herdr has reloaded it. That folder is
+    a mod that draws nothing, so the writes don't reload `over9k-preview`.
+  - A view streams only while it shows (and the window does); a web tab unseen
+    for two minutes closes.
+  - `over9k-preview/preview.sh <address | app> [side|full]`, from a terminal or
+    an agent, writes `~/.cache/over9k/preview-request.json`; the tab bar reads
+    it within a second, sets that folder's space to it, and opens the Preview
+    if that space shows.
+  - Options › Preview turns the button and both places off.
 - **To-do:**
   - Click the circle to tick. Double-click to edit.
   - The bot button (on hover) opens a card. **Current conversation** sends the
@@ -325,10 +399,10 @@ Left to right. All colours are theme names (`canvas`, `chrome`, `background`,
 
 - `layout.switch {"name": "over9k"}` shows:
   - the sidebar: brand, spaces, usage, footer
-  - the tab bar with Files, Changes, To-do and Timeline
+  - the tab bar with Files, Changes, To-do, Timeline and Preview
   - pane cards
   - the status bar
-- `herdr-app status` shows no errors, and `herdr-app check` passes for all 15
+- `herdr-app status` shows no errors, and `herdr-app check` passes for all 18
   `mods/over9k*` folders.
 - With a Claude Code agent running in a project, its row shows a spinner while
   it works. Its details show the model, effort and context %, the same as
@@ -354,6 +428,11 @@ Left to right. All colours are theme names (`canvas`, `chrome`, `background`,
   Usage shows both: the cost row, and the subscription's limits with that
   computer's name.
 - Help shows the To-do, Timeline and Usage pages under Panels.
+- With a dev server on port 5173, Preview, `5173`, Enter: the page shows beside
+  the panes within a few seconds; a click on a link follows it and the address
+  changes; **Show in full** puts it in the panes' place, and switching tab
+  brings the panes back.
+- `preview.sh 5173 full` from a terminal in the project opens it in full.
 - Options › Logo › Light themes › Choose… with an SVG shows it in the header
   in place of Herdr's icon, 20px high, in both appearances; Remove brings the
   icon back.

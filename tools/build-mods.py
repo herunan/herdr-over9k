@@ -47,6 +47,11 @@ SHARES = {
         "place": {"over9k-usage": {"place": "bottom", "size": 30}},
         "extra": {"over9k-usage": [("over9k-options", "setup.sh"), ("over9k", "claude-statusline.sh")]},
     },
+    # The Preview on its own: a panel on the right (no side/full buttons there).
+    "over9k-preview": {
+        "mods": ["over9k-preview", "over9k-preview-screen"],
+        "place": {"over9k-preview": {"place": "right", "size": 420}},
+    },
     "over9k-switcher": {
         "mods": ["over9k-switcher"],
         "place": {"over9k-switcher": {"place": "none", "focusable": True, "overlay": {"width": 460, "height": 420}}},

@@ -91,6 +91,27 @@ from its latest session. Claude's need Over9k's session footer for Claude
 Code, and Gemini's the one for Antigravity (see [Session footers](#session-footers)). Hide any you don't use
 in Options.
 
+### [Preview](over9k-preview): what you're building, live
+
+![Over9k Preview](over9k-preview/preview.png)
+
+See the thing your agents are building without leaving Herdr. **Web** shows a
+page, usually your dev server, in a browser of its own: click, scroll and type
+in it, go back and forward, reload, switch it to a phone's size, or open it in
+your real browser. Type `3000` for `localhost:3000`; with no address yet, it
+lists the dev servers running in the project. **App** shows an iOS simulator or
+Android emulator: click to tap, drag to swipe, type with your keyboard, with
+Home, Lock, Volume and Rotate above the screen.
+
+Both open in two ways, and one button moves between them: **beside the panes**,
+in the side panel, or **in full**, in the panes' place (switching tab or space
+brings the panes back). Each project keeps its own address. An agent can show a
+page itself: `sh ~/.config/herdr-app/mods/over9k-preview/preview.sh 5173 full`.
+
+Web needs Chrome, Chromium, Brave or Edge. iOS needs macOS, Xcode and Node;
+Android, the Android SDK and Node. The App half is adapted from
+[Herdr Simulator](https://github.com/alok-debnath/herdr-simulator) (MIT).
+
 ### [Switcher](over9k-switcher): Ctrl+Tab between agents
 
 ![Over9k Switcher](over9k-switcher/preview.png)
@@ -105,7 +126,7 @@ since Cmd+Tab belongs to macOS's own app switcher.
 
 ### All together
 
-The Over9k layout puts all six in one window, with To-do and Timeline added to
+The Over9k layout puts all seven in one window, with To-do, Timeline and Preview added to
 Herdr's own tab bar. Over9k help & options, at the bottom of the sidebar,
 decides what every row shows, which panels appear and what's set up for your
 agents (and can put your company's logo in the sidebar's header, or make the
@@ -145,8 +166,8 @@ a newer copy. Either way your settings and lists stay.
 **Just the parts you want.** Each mod above also works on its own in your own
 layout: `sh install.sh over9k-todo` (on Windows, `install.ps1 -Mod over9k-todo`),
 and likewise `over9k-sidebar`, `over9k-launcher`, `over9k-timeline`,
-`over9k-usage` and `over9k-switcher`. A mod docks itself the first time Herdr
-sees it. The layout already includes all six, so install one or the other, not
+`over9k-usage`, `over9k-preview` and `over9k-switcher`. A mod docks itself the first time Herdr
+sees it. The layout already includes all seven, so install one or the other, not
 both.
 
 **What it needs.** Herdr 0.1.12 or newer. git, jq and Python 3 power the git
@@ -251,6 +272,13 @@ reaches the network through your own tools, in three ways:
 - **curl:** the + menu checks whether the local model servers in Pi's list are
   up.
 
+- **Preview:** its browser (a headless Chrome with a profile of its own, in
+  `~/.cache/over9k/preview-chrome`) loads the pages you point it at, and
+  nothing else. It takes commands on `127.0.0.1` only, and quits when the last
+  Preview closes. For an iOS simulator it runs
+  [serve-sim](https://github.com/EvanBacon/serve-sim) through `npx`, which
+  downloads it from npm the first time.
+
 Other computers you've added to Herdr are reached through Herdr itself.
 
 ## In this repo
@@ -262,9 +290,10 @@ tools/build-mods.py       builds the mod folders below from over9k/mods
 tools/release.sh          cuts a release: VERSION, a commit and a v1.2.3 tag
 over9k/                   the layout: layouts/, mods/, keys.json (keys.macos.json), RECIPE.md, preview.png
   mods/over9k/            the sidebar (+ antigravity/)
-  mods/over9k-tabs/       Herdr's tab bar, with To-do and Timeline added
+  mods/over9k-tabs/       Herdr's tab bar, with To-do, Timeline and Preview added
   mods/over9k-todos/      the To-do panel, todo.sh (the `todo` command), its hook
   mods/over9k-prompts/    the Timeline panel
+  mods/over9k-preview/    the Preview: a web page or a simulator, live (+ over9k-preview-screen/, its frames)
   mods/over9k-usage/      the usage rows
   mods/over9k-options/    Help & Options, setup.sh (what the switches set up)
   mods/over9k-menu/       right-click menus
@@ -277,7 +306,7 @@ over9k/                   the layout: layouts/, mods/, keys.json (keys.macos.jso
   mods/over9k-rename/     rename dialogs
   mods/over9k-server-stop/  stop a local model's server
   mods/over9k-panel/      the header over a subagent shown in the side panel
-over9k-sidebar/ … over9k-switcher/   the six mods on their own, each with
+over9k-sidebar/ … over9k-switcher/   the seven mods on their own, each with
                           mods/, RECIPE.md, preview.png (and keys.json)
 ```
 
