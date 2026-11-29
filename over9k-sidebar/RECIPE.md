@@ -1,6 +1,6 @@
 # Over9k Sidebar
 
-Every project and every agent, in one list. Point it at your code folder and
+Part of [Over9k](../README.md): maximise your agentic productivity and visibility. Every project and every agent, in one list. Point it at your code folder and
 every repo shows up on its own, with its git state; pin the ones you care
 about. Under each project, every agent shows what it's doing, its model, how
 full its context is, what it started, and where its work is going, even over

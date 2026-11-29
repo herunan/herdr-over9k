@@ -1,6 +1,6 @@
 # Over9k Usage
 
-Know your limits before you hit them. Claude's, Codex's and Gemini's 5-hour and
+Part of [Over9k](../README.md): maximise your agentic productivity and visibility. Know your limits before you hit them. Claude's, Codex's and Gemini's 5-hour and
 weekly limits sit in one line along the bottom of the window, each coloured green,
 yellow or red, with when it resets. Hover a service to see every limit.
 

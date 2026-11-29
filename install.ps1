@@ -130,6 +130,7 @@ if ($Uninstall) {
   exit 0
 }
 
+Say "Over9k: maximise your agentic productivity and visibility."
 Say "Installing Over9k into $HerdrHome"
 New-Item -ItemType Directory -Force -Path $modsDir, $layoutsDir | Out-Null
 

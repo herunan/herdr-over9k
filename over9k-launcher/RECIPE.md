@@ -1,6 +1,6 @@
 # Over9k Launcher
 
-Start anything with one key. Ctrl+Shift+A (Cmd+Shift+A on macOS) opens a launcher for the space you're
+Part of [Over9k](../README.md): maximise your agentic productivity and visibility. Start anything with one key. Ctrl+Shift+A (Cmd+Shift+A on macOS) opens a launcher for the space you're
 in: a CLI or any installed agent, a past Claude Code, Codex or Pi session to
 resume, or Pi on a local model like Qwen, with its server started for you. A
 running model server can be stopped from the same menu.

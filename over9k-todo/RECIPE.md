@@ -1,6 +1,6 @@
 # Over9k To-do
 
-Agentic to-do lists, one per project, that your agents keep for you. Ask for
+Part of [Over9k](../README.md): maximise your agentic productivity and visibility. Agentic to-do lists, one per project, that your agents keep for you. Ask for
 something and it's on the list; when the agent finishes, it's ticked. Each list
 stays in sync with the project's own TODO.md, and any to-do goes to the current
 conversation or a new agent in one click, alone or several at once.

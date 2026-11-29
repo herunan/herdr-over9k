@@ -629,7 +629,9 @@ export default class SidebarOptions extends View {
         .child(div().text_size(15).font_semibold().child(this.setup ? "Set up Over9k" : "Over9k"))
         // The installed version (over9k-footer reads it from the install's record).
         .when(!this.setup && Boolean(shared("over9k.version")), (el) => el.child(div().flex_none().text_size(11.5).text_color(t.dim).child(String(shared("over9k.version")))))
-        .child(h_flex().flex_1().gap(2).pl(8).when(!this.setup, (el) => el.child(tab("options", "Options")).child(tab("help", "Help"))))
+        .child(h_flex().flex_1().min_w(0).gap(2).pl(8).when(!this.setup, (el) => el.child(tab("options", "Options")).child(tab("help", "Help")))
+          // What Over9k is for, in its own words (the README's and the gallery's).
+          .child(div().ml_auto().pl(10).min_w(0).truncate().text_size(11.5).text_color(t.dim).child("Maximise your agentic productivity and visibility")))
         .when(!this.setup, (el) => el.child(h_flex().id("star-github").h(24).px(8).gap(5).flex_none().items_center().rounded(6).cursor_pointer()
           .text_size(11.5).text_color(t.dim).hover((s) => s.bg(t.hover).text_color(t.foreground))
           .on_click((_e, cx) => cx.open_url(REPO))

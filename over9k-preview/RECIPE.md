@@ -1,6 +1,6 @@
 # Over9k Preview
 
-What you're building, live, next to the agents building it: your web app in a
+Part of [Over9k](../README.md): maximise your agentic productivity and visibility. What you're building, live, next to the agents building it: your web app in a
 browser of its own, or an iOS simulator or Android emulator, in a panel you
 click, scroll and type in.
 

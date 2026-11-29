@@ -1,6 +1,6 @@
 # Over9k Timeline
 
-See exactly what happened, prompt by prompt. The Timeline lists the conversation
+Part of [Over9k](../README.md): maximise your agentic productivity and visibility. See exactly what happened, prompt by prompt. The Timeline lists the conversation
 you're in, newest first: how long the agent worked on each prompt, when it finished, the tokens it
 wrote, the files it changed and the commands it ran. While it works, the time and
 tokens tick live and match the CLI exactly, and the header shows how full its

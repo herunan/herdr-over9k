@@ -1,6 +1,8 @@
 # Over9k for Herdr
 
-**Maximise your agentic productivity and visibility.** Over9k is a layout for
+## Maximise your agentic productivity and visibility.
+
+Over9k is a layout for
 [Herdr](https://herdr.dev) that turns one window into mission control for every
 coding agent you run: every project, every agent and every computer in one
 view, what each one is doing right now, and the app they're building, live,

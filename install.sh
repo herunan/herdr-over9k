@@ -127,6 +127,7 @@ if [ "$mode" = uninstall ]; then
   exit 0
 fi
 
+say "Over9k: maximise your agentic productivity and visibility."
 say "Installing Over9k into $home_dir"
 mkdir -p "$mods_dir" "$home_dir/layouts"
 

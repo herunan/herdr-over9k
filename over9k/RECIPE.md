@@ -1,6 +1,6 @@
 # Over9k
 
-Maximise your agentic productivity and visibility. Over9k turns one window
+**Maximise your agentic productivity and visibility.** Over9k turns one window
 into mission control for every coding agent you run: every project, agent and
 computer in one sidebar, with each agent's status, model, context and where its
 work is going; the web app or iOS simulator they're building, live beside them;

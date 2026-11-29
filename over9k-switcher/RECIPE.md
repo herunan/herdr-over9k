@@ -1,6 +1,6 @@
 # Over9k Switcher
 
-Jump between agents the way you switch apps. Ctrl+Tab lists every agent on every
+Part of [Over9k](../README.md): maximise your agentic productivity and visibility. Jump between agents the way you switch apps. Ctrl+Tab lists every agent on every
 space and computer, most recent first, with its status. Hold Ctrl, tap Tab, let
 go, and you're there.
 
