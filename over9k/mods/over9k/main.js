@@ -1740,6 +1740,9 @@ export default class Spaces extends View {
     const running = /^[^:]*: (.+) [-\u2014\u2013] \S+$/.exec(title);
     if (running) return running[1].trim();
     if (!title || title === shell || title.endsWith(` ${shell}`)) return null;
+    // Windows titles a console with the program's path: "C:\Program Files\PowerShell\7\pwsh.exe".
+    const bare = (s) => s.split(/[\\/]/).pop().replace(/\.exe$/i, "").toLowerCase();
+    if (shell && /[\\/]/.test(title) && bare(title) === bare(shell)) return null;
     // "user@host:~/folder", as many shells title themselves (another computer's): names nothing.
     if (/^[^@\s]+@[^:\s]+:\S*$/.test(title)) return null;
     return title;
