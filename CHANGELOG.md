@@ -4,6 +4,10 @@ What's new in each release of Over9k, newest first. Over9k help & options shows
 the entries of the releases you don't have yet, next to its Update button, so
 each one is a single line that reads on its own.
 
+## 0.3.7
+
+- Pictures: one palette, the title's cyan, white and gold, on deep navy
+
 ## 0.3.6
 
 - Pictures: the Over9k title in Super Saiyan blue and gold
