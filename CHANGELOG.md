@@ -4,10 +4,11 @@ What's new in each release of Over9k, newest first. Over9k help & options shows
 the entries of the releases you don't have yet, next to its Update button, so
 each one is a single line that reads on its own.
 
-## Unreleased
+## 0.3.0
 
-- Voice: Superwhisper pops up (Options › Voice, for new agents; off by default) when a Claude Code agent finishes, without holding it up; what you say is sent as your message
 - Preview: your web app, or an iOS simulator or Android emulator, live beside the panes or in full; click, scroll and type in it
+- Voice: Superwhisper pops up (Options › Voice, for new agents; off by default) when a Claude Code agent finishes, without holding it up; what you say is sent as your message
+- Help: pages for Preview, Voice, your logo, Translucent, collapsed mode, and Find and switch
 
 ## 0.2.1
 

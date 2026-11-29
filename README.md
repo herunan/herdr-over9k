@@ -1,13 +1,29 @@
 # Over9k for Herdr
 
-**Run a fleet of coding agents and actually know what they're doing.** Over9k is
-a layout for [Herdr](https://herdr.dev) that brings every project and every agent
-into one view. See what each agent is doing and where its work is going, let your
-agents keep your to-do lists, follow every prompt in the Timeline, and restart
-expired chats for a fraction of the tokens. Use the whole layout, or add just the
-parts you want to your own.
+**Maximise your agentic productivity and visibility.** Over9k is a layout for
+[Herdr](https://herdr.dev) that turns one window into mission control for every
+coding agent you run: every project, every agent and every computer in one
+view, what each one is doing right now, and the app they're building, live,
+right next to them.
 
 ![Over9k](over9k/preview.png)
+
+- **See everything.** Every agent's status, model, context and last reply, with
+  the subagents, background commands and hand-offs it started underneath, across
+  all your projects and machines.
+- **Watch it get built.** Your web app, an iOS simulator or an Android emulator,
+  live beside the panes or in full. Click, tap, swipe and type in it.
+- **Answer by voice.** With Superwhisper, a pop-up when an agent finishes: say
+  what's next and it's sent. The agent never waits on it.
+- **Never lose the thread.** Agentic to-dos your agents keep for you, a Timeline
+  of every prompt, and your 5-hour and weekly limits before you hit them.
+- **Spend fewer tokens.** Expired chats restart from a short recap in one click,
+  instead of re-reading the whole conversation.
+- **Make it yours.** Your company's logo in the header, a translucent window,
+  and a collapsed rail when you want the room.
+
+Claude Code, Codex, Pi, Kimi Code, Antigravity and local models all work.
+Use the whole layout, or [just the parts you want](#get-started).
 
 ### [Sidebar](over9k-sidebar): see every agent
 
@@ -124,13 +140,35 @@ Ctrl to land on that agent, switching space if it has to. A single tap takes you
 straight back to the agent you were in before. It's Ctrl+Tab on macOS too,
 since Cmd+Tab belongs to macOS's own app switcher.
 
+### Voice: answer your agents out loud
+
+With [Superwhisper](https://superwhisper.com) and its Claude Code plugin
+(macOS), tick **Options › Voice** and a pop-up appears when a Claude Code agent
+in Herdr finishes. Say what's next: it's sent to that agent as your message.
+The agent isn't held up waiting for you, and typing in the terminal first just
+closes the pop-up. The setting is for agents you start next, and
+`/superwhisper on` or `off` in an agent changes it for that one only.
+
+### Make it yours
+
+![Over9k: make it yours](over9k/previews/make-it-yours.png)
+
+- **Your logo.** Options › Logo puts your company's logo in the sidebar's
+  header, in Herdr's icon's place: one for light themes, one for dark (SVG, PNG
+  or JPEG).
+- **Translucent.** Options › Look turns the sidebar and bars into frosted glass
+  over your wallpaper. Terminals stay solid, and colours stay your theme's.
+- **Collapsed mode.** The header's sidebar button folds the sidebar to a slim
+  rail that still shows every space and agent: a spinner while one works, a dot
+  when it's done or needs you. Hover to name it, click to go there.
+
 ### All together
 
-The Over9k layout puts all seven in one window, with To-do, Timeline and Preview added to
-Herdr's own tab bar. Over9k help & options, at the bottom of the sidebar,
-decides what every row shows, which panels appear and what's set up for your
-agents (and can put your company's logo in the sidebar's header, or make the
-window translucent), and its illustrated Help walks through each part.
+The Over9k layout puts all seven in one window, with To-do, Timeline and Preview
+added to Herdr's own tab bar. Over9k help & options, at the bottom of the
+sidebar, decides what every row shows, which panels appear and what's set up
+for your agents, and its illustrated Help walks through every part, Preview,
+Voice and collapsed mode included.
 
 ### Always up to date, and set up your way
 

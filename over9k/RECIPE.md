@@ -1,22 +1,25 @@
 # Over9k
 
-Run a fleet of coding agents and actually know what they're doing. Over9k
-shows every project and every agent in one sidebar, with each agent's status,
-model, context and where its work is going, and a Timeline of what happened,
-prompt by prompt. Agentic to-dos fill themselves in as you talk, chats hand off
-to become projects, expired agents clear to a token-saving recap in one click,
-past sessions resume from one menu, local models start and stop in a click, and
-every row is yours to customise.
+Maximise your agentic productivity and visibility. Over9k turns one window
+into mission control for every coding agent you run: every project, agent and
+computer in one sidebar, with each agent's status, model, context and where its
+work is going; the web app or iOS simulator they're building, live beside them;
+a Timeline of what happened, prompt by prompt; agentic to-dos that fill
+themselves in as you talk; answers by voice (Superwhisper); expired chats
+cleared to a token-saving recap in one click; past sessions resumed and local
+models started from one menu; and your logo, a translucent window and a
+collapsed rail to make it yours.
 
 ![Over9k](preview.png)
 
-Its seven parts, each also shared on its own (Preview, the seventh, is described below):
+Its seven parts, each also shared on its own:
 
 | | |
 |---|---|
 | ![Over9k Sidebar](previews/over9k-sidebar.png) **Sidebar:** every project and every agent, in one list | ![Over9k Launcher](previews/over9k-launcher.png) **Launcher:** start, resume, run local |
 | ![Over9k To-do](previews/over9k-todo.png) **To-do:** agentic to-dos | ![Over9k Timeline](previews/over9k-timeline.png) **Timeline:** what happened, prompt by prompt |
 | ![Over9k Usage](previews/over9k-usage.png) **Usage:** your limits before you hit them | ![Over9k Switcher](previews/over9k-switcher.png) **Switcher:** Ctrl+Tab between agents |
+| ![Over9k Preview](previews/over9k-preview.png) **Preview:** your web app or simulator, live | ![Over9k: make it yours](previews/make-it-yours.png) **Make it yours:** logo, translucent, collapsed, voice |
 
 ## What you see
 
@@ -427,7 +430,11 @@ Left to right. All colours are theme names (`canvas`, `chrome`, `background`,
 - With Claude billed by use here and a subscription on a connected computer,
   Usage shows both: the cost row, and the subscription's limits with that
   computer's name.
-- Help shows the To-do, Timeline and Usage pages under Panels.
+- Help shows the To-do, Timeline and Usage pages under Panels; Your web app, iOS
+  simulator and Beside or in full under Preview; Your logo and Translucent under
+  Make it yours; Collapsed mode under Spaces; Voice and Find and switch under
+  Extras. Its pictures use icons from `over9k-options/icons`, so they draw even
+  where the Preview mod isn't installed.
 - With a dev server on port 5173, Preview, `5173`, Enter: the page shows beside
   the panes within a few seconds; a click on a link follows it and the address
   changes; **Show in full** puts it in the panes' place, and switching tab

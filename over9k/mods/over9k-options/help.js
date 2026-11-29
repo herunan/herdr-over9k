@@ -7,6 +7,9 @@ import { v_flex, h_flex } from "gpui-base";
 import { window } from "herdr";
 // The click that picks one more: Cmd on macOS, Ctrl elsewhere.
 const pickClick = () => (window()?.platform === "macos" ? "Cmd+click" : "Ctrl+click");
+const findKey = () => (window()?.platform === "macos" ? "Cmd+K" : "Ctrl+Shift+K");
+// Icons Help draws that aren't Herdr's (Preview's, Voice's, Logo's): its own copies.
+const IC = "mods/over9k-options/icons";
 
 const BOT = "mods/over9k/bot.svg", SUB = "mods/over9k/subagent.svg", CPU = "mods/over9k/cpu.svg", CLOCK = "mods/over9k/clock.svg";
 const CHROME = "mods/workspace-chrome";
@@ -134,6 +137,34 @@ export function helpTopics(view, t) {
     .child(div().text_color(t.muted).child(name)).child(div().px(5).py(1).rounded(4).bg(t.raised).text_size(10.5).text_color(t.accent).child(plan))
     .child(div().flex_1()).child(small(left)).child(div().w(32).flex().justify_end().child(pct(n))).child(chev());
 
+  // Folded to its rail: a computer's icon, spaces as lettered squares, agents as icons.
+  const railSpace = (letter, color, { on = false, dot: d = null, tree = false } = {}) => h_flex().h(30).flex_none().justify_center().items_center()
+    .child(h_flex().size(tree ? 22 : 26).rounded(7).items_center().justify_center().bg(color + "30").text_size(tree ? 11 : 12.5).font_semibold().text_color(color)
+      .when(on, (el) => el.border_2().border_color(color)).child(letter))
+    .when(Boolean(d), (el) => el.child(div().size(8).ml(-8).mt(-20).rounded(4).flex_none().bg(d)));
+  const railAgent = (l, status = null, on = false) => h_flex().h(24).mx(4).gap(3).flex_none().justify_center().items_center().rounded(6)
+    .when(on, (el) => el.bg(t.hover)).child(logo(l, 14)).when(Boolean(status), (el) => el.child(status));
+  const rail = (...rows) => v_flex().w(56).flex_none().py(6).gap(1).rounded(8).bg(t.chrome).border_1().border_color(t.border).children(rows.flat());
+  // The Preview's bar: its tools, 26px each, an icon on `chrome`.
+  const tool = (name, on = false) => h_flex().size(24).flex_none().items_center().justify_center().rounded(5)
+    .when(on, (el) => el.bg(t.raised)).child(icon(`${IC}/${name}.svg`, 13, on ? t.foreground : t.dim));
+  const pvSources = (app) => h_flex().flex_none().p(1).gap(1).rounded(7).border_1().border_color(t.border).child(tool("globe", !app)).child(tool("smartphone", app));
+  const pvBar = (...els) => h_flex().h(36).px(6).gap(4).items_center().border_b_1().border_color(t.border).children(els);
+  const pvField = (text, lead = null) => h_flex().flex_1().min_w(0).h(26).px(8).gap(6).items_center().rounded(7).border_1().border_color(t.border).bg(t.background)
+    .text_size(12).text_color(t.foreground).when(Boolean(lead), (el) => el.child(lead)).child(div().truncate().child(text));
+  const pvFrame = (bar, body) => v_flex().flex_none().rounded(8).bg(t.chrome).border_1().border_color(t.border).child(bar).child(body);
+  // A made-up page: a nav, a heading and three cards, in plain shapes.
+  const bar = (w, c = t.border, h = 6) => div().w(w).h(h).flex_none().rounded(3).bg(c);
+  const page = () => v_flex().m(8).p(10).gap(8).rounded(6).bg(t.background)
+    .child(h_flex().gap(8).items_center().child(bar(42, GREEN, 8)).child(bar(28)).child(bar(28)).child(div().flex_1()).child(div().w(46).h(16).rounded(5).bg(GREEN)))
+    .child(bar(90, t.muted, 10))
+    .child(h_flex().gap(6).children([0, 1, 2].map(() => v_flex().flex_1().p(7).gap(5).rounded(5).border_1().border_color(t.border).child(bar(30)).child(bar(44, t.foreground, 9)))));
+  // A sketch of the window: the sidebar, then `parts` ([label, flex, lit]).
+  const sketch = (...parts) => h_flex().w(150).h(86).flex_none().p(4).gap(3).rounded(8).bg(t.chrome).border_1().border_color(t.border)
+    .child(div().w(26).h_full().flex_none().rounded(4).bg(t.raised))
+    .children(parts.map(([label, grow, lit]) => h_flex().h_full().flex_basis(0).flex_grow(grow).min_w(0).items_center().justify_center().rounded(4)
+      .bg(lit ? t.accent + "33" : t.background).border_1().border_color(lit ? t.accent : t.border).text_size(10).text_color(lit ? t.foreground : t.dim).child(label)));
+
   return [
     part("Spaces",
       topic("Your projects",
@@ -165,6 +196,18 @@ export function helpTopics(view, t) {
           line(button("Pin"), "In any +, beside an agent: the default for that device and all its spaces. Click again to take it off"),
           line(key("Model"), "Pi is pinned by model: each of its models has a Pin here"),
           line(key("+"), "Everything else, as always"),
+        ]),
+      topic("Collapsed mode",
+        side(rail(
+          h_flex().h(26).justify_center().items_center().child(icon(`${CHROME}/monitor.svg`, 14)),
+          railSpace("m", BLUE, { on: true }), railAgent("claude", spinner(9), true), railAgent("codex", dot(t.blocked)),
+          railSpace("f", BLUE, { tree: true }), railAgent("claude", spinner(9)),
+          railSpace("a", GREEN, { dot: done }), railAgent("pi", dot(done)))), [
+          line(icon(`${CHROME}/panel-left.svg`, 13), "The header's sidebar button folds the sidebar to its rail: more room for your agents, and you still see every one"),
+          line(div().size(14).rounded(4).bg(BLUE + "30").border_1().border_color(BLUE), "A space. Ringed: the one shown. A dot: something in it needs you"),
+          line(h_flex().gap(3).items_center().child(logo("claude", 12)).child(spinner(9)), "Its agents, working, done or waiting"),
+          line(key("Hover"), "Names it. Click to go there, right-click for its menu"),
+          note("Drag the sidebar's edge to fold or unfold it too"),
         ]),
       topic("Git",
         view.sample(t, view.spaceSample(t, view.opts())), [
@@ -277,7 +320,86 @@ export function helpTopics(view, t) {
           note("Turn them on in Options › Session footers. Any you set up yourself comes back when off"),
         ])),
 
+    part("Preview",
+      topic("Your web app",
+        pvFrame(pvBar(pvSources(false), tool("arrow-left"), tool("rotate-cw"), pvField("localhost:3000"), tool("phone-portrait"), tool("external-link"), tool("maximize")), page()), [
+          note("What your agents are building, live in Herdr: open it from Preview in the tab bar"),
+          line(key("3000"), "Opens localhost:3000. With no address yet, it lists the project's running dev servers"),
+          line(key("Click"), "Click, scroll and type in it, as in a browser"),
+          line(icon(`${IC}/phone-portrait.svg`, 13), "A phone's size"),
+          line(icon(`${IC}/external-link.svg`, 13), "Open it in your real browser"),
+          note("Needs Chrome, Chromium, Brave or Edge"),
+        ]),
+      topic("iOS simulator",
+        side(pvFrame(pvBar(pvSources(true), pvField("iPhone 17 Pro", icon(`${IC}/apple.svg`, 12, t.foreground)), tool("house"), tool("lock"), tool("volume-2"), tool("rotate-ccw")),
+          h_flex().py(10).justify_center().child(v_flex().w(64).h(118).p(4).rounded(14).bg(t.dim).child(v_flex().size_full().rounded(10).bg(t.background).p(5).gap(4)
+            .child(bar(24, t.muted, 5)).child(h_flex().gap(3).child(div().size(14).rounded(4).bg(BLUE)).child(div().size(14).rounded(4).bg(GREEN)).child(div().size(14).rounded(4).bg(ORANGE)))
+            .child(h_flex().gap(3).child(div().size(14).rounded(4).bg(PURPLE)).child(div().size(14).rounded(4).bg(TEAL))))))), [
+          line(key("Click"), "Tap. Drag to swipe, and type with your keyboard"),
+          line(h_flex().gap(2).child(icon(`${IC}/house.svg`, 12)).child(icon(`${IC}/lock.svg`, 12)).child(icon(`${IC}/volume-2.svg`, 12)), "Home, Lock and Volume (right-click lowers)"),
+          line(icon(`${IC}/rotate-ccw.svg`, 13), "Rotate"),
+          line(icon(`${IC}/apple.svg`, 13), "iOS simulators: macOS, Xcode and Node"),
+          line(icon(`${IC}/android.svg`, 13), "Android emulators: the Android SDK and Node"),
+        ]),
+      topic("Beside or in full",
+        h_flex().gap(14).items_center()
+          .child(sketch(["agents", 3, false], ["preview", 2, true]))
+          .child(sketch(["preview", 1, true])), [
+          line(icon(`${IC}/panel-right.svg`, 13), "Beside the panes, in the side panel, to watch while you talk to your agents"),
+          line(icon(`${IC}/maximize.svg`, 13), "In full, in the panes' place. Switching tab or space brings the panes back"),
+          note("Each project keeps its own address"),
+          note("An agent can show a page itself: sh ~/.config/herdr-app/mods/over9k-preview/preview.sh 5173 full"),
+        ])),
+
+    part("Make it yours",
+      topic("Your logo",
+        v_flex().gap(8)
+          .child(frame(h_flex().h(38).px(6).gap(9).items_center()
+            .child(h_flex().h(20).gap(5).flex_none().items_center()
+              .child(h_flex().size(20).rounded(5).items_center().justify_center().bg(ORANGE).text_size(12).font_semibold().text_color("#ffffff").child("N"))
+              .child(div().text_size(12.5).font_semibold().text_color(t.foreground).child("northwind")))
+            .child(div().w(1).h(14).flex_none().bg(t.border))
+            .child(div().text_color(t.muted).child("Herdr"))
+            .child(div().flex_1())
+            .child(icon(`${CHROME}/search.svg`, 14)).child(icon(`${CHROME}/panel-left.svg`, 14)))), [
+          line(icon(`${IC}/image.svg`, 13), "Your company's logo in the sidebar's header, in Herdr's icon's place: Options › Logo"),
+          line(key("Light"), "One for light themes, one for dark. Set just one and it shows on both"),
+          note("SVG, PNG or JPEG"),
+        ]),
+      topic("Translucent",
+        h_flex().h(96).p(10).gap(10).rounded(8).items_center()
+          .bg(PURPLE + "55").border_1().border_color(t.border)
+          .child(v_flex().w(130).h_full().p(6).gap(4).rounded(6).bg(wash(t.chrome, "99")).border_1().border_color(t.border)
+            .child(space("my-app", BLUE, { active: true })).child(space("api", GREEN)))
+          .child(v_flex().flex_1().h_full().p(8).gap(4).rounded(6).bg(t.background)
+            .child(div().text_size(11.5).text_color(t.muted).child("❯ npm test"))
+            .child(div().text_size(11.5).text_color(t.ansi2).child("48 passed"))), [
+          note("The sidebar and bars as frosted glass, showing what's behind the window. Terminals stay solid, and colours stay your theme's"),
+          line(key("Look"), "Turn it on in Options › Look"),
+          note("The blur needs macOS, Windows, or a Wayland desktop that does it, such as KDE"),
+        ])),
+
     part("Extras",
+      topic("Voice",
+        side(frame(agent("Fix the login bug", { status: dot(done), two: true, info: facts("Opus 5.5", pct(42), "now") })),
+          h_flex().h(34).px(12).gap(8).flex_none().items_center().rounded(17).bg(t.popover).border_1().border_color(t.border)
+            .child(icon(`${IC}/mic.svg`, 14, t.ansi1)).child(icon(`${IC}/audio-lines.svg`, 16, t.foreground))
+            .child(div().text_size(12).text_color(t.muted).child("“now add a test for the expired token”"))), [
+          note("Answer your agents by voice. With Superwhisper, it pops up when a Claude Code agent finishes, without holding the agent up"),
+          line(icon(`${IC}/mic.svg`, 13), "What you say is sent to that agent as your message. Typing first closes the pop-up"),
+          line(key("Voice"), "Options › Voice: on or off for agents you start next. Off by default"),
+          line(key("/superwhisper"), "In an agent: /superwhisper off or on, for that agent only"),
+          note("Needs Superwhisper and its Claude Code plugin, on macOS"),
+        ]),
+      topic("Find and switch",
+        side(menu(h_flex().h(30).px(9).gap(8).items_center().border_b_1().border_color(t.border).mb(4)
+            .child(icon(`${CHROME}/search.svg`, 13)).child(div().text_color(t.foreground).child("log")),
+          menuRow(div().size(8).rounded(2).bg(BLUE), "my-app", null),
+          menuRow(logo("claude"), "Fix the login bug", small("my-app"), true),
+          menuRow(logo("codex"), "Tidy the logs", small("api")))), [
+          line(key(findKey()), "Find a project or an agent by name, on every computer"),
+          line(key("Ctrl+Tab"), "Every agent, most recently used first. Tab moves down, let go of Ctrl to land on it. One tap: back to the last one"),
+        ]),
       topic("Select several",
         side(
           frame(
