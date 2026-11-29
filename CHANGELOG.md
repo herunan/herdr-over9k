@@ -6,7 +6,7 @@ each one is a single line that reads on its own.
 
 ## Unreleased
 
-- Voice: tick Options › Voice and Superwhisper pops up when a Claude Code agent finishes, without holding it up; what you say is sent as your message
+- Voice: Superwhisper pops up (Options › Voice, for new agents; off by default) when a Claude Code agent finishes, without holding it up; what you say is sent as your message
 - Preview: your web app, or an iOS simulator or Android emulator, live beside the panes or in full; click, scroll and type in it
 
 ## 0.2.1

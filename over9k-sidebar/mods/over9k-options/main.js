@@ -331,7 +331,7 @@ export default class SidebarOptions extends View {
     if (this.page === "voice") return page
       .child(group("Voice", "Answer your agents by voice.", true))
       .when(Boolean(this.swHere), (el) => el
-        .child(check(["voice", "Superwhisper pop-up", "When a Claude Code agent finishes, answer it by voice"])))
+        .child(check(["voice", "Superwhisper pop-up for new agents", "Answer by voice when one finishes. /superwhisper on or off changes it for that agent"])))
       .when(!this.swHere, (el) => el.child(div().pt(4).text_size(12).text_color(t.dim).child("Needs Superwhisper (superwhisper.com) and its Claude Code plugin, on macOS.")));
     if (this.page === "timeline") return page
       .child(group("Timeline", "Your prompts in the agent you're in, in the right panel: what it did, how long it worked, when it finished, tokens.", true))
