@@ -20,6 +20,19 @@ TAIL = 4 * 1024 * 1024  # enough of the conversation's end for the last reply an
 
 
 def alive(pid):
+    if os.name == "nt":
+        # Windows has no signal 0: os.kill(pid, 0) there is Ctrl+C sent to pid's
+        # console group. The process is asked for instead.
+        import ctypes
+        k = ctypes.WinDLL("kernel32", use_last_error=True)
+        k.OpenProcess.restype = ctypes.c_void_p
+        h = k.OpenProcess(0x1000, False, int(pid))  # PROCESS_QUERY_LIMITED_INFORMATION
+        if not h:
+            return ctypes.get_last_error() == 5  # not ours to open: it's there
+        code = ctypes.c_ulong()
+        ok = k.GetExitCodeProcess(ctypes.c_void_p(h), ctypes.byref(code))
+        k.CloseHandle(ctypes.c_void_p(h))
+        return bool(ok) and code.value == 259  # STILL_ACTIVE
     try:
         os.kill(pid, 0)
         return True
@@ -41,12 +54,23 @@ def terminal_of(pid):
         pass
     except OSError:
         return None
+    if os.name == "nt":
+        return None  # no ps that shows another process's environment
     try:
         out = subprocess.run(["ps", "-wwE", "-p", str(pid), "-o", "command="], capture_output=True, text=True, timeout=3).stdout
         m = re.search(r"(?:^|\s)HC_TERMINAL_ID=(\S+)", out)
         return m.group(1) if m else None
     except Exception:
         return None
+
+
+def mixed(p):
+    # Windows: C:/x/y for what goes out (Herdr, sh and the mods all take it; the
+    # mods compare folders in that form).
+    if os.name != "nt" or not p:
+        return p
+    p = p.replace("\\", "/")
+    return p[0].upper() + p[1:] if p[1:2] == ":" else p
 
 
 def transcript_of(session, cwd):
@@ -137,7 +161,7 @@ def read(path):
                 reply = j
             elif j.get("type") == "api-request" and request is None and j.get("querySource", "repl_main_thread") == "repl_main_thread":
                 request = j
-    info = {"model": None, "id": None, "effort": None, "ultracode": bool(ultra), "lastAt": None, "context": None, "cacheUntil": None, "transcript": path, "cwd": cwd}
+    info = {"model": None, "id": None, "effort": None, "ultracode": bool(ultra), "lastAt": None, "context": None, "cacheUntil": None, "transcript": mixed(path), "cwd": mixed(cwd)}
     params = (request or {}).get("params") or {}
     mid = params.get("model") or ((reply or {}).get("message") or {}).get("model")
     info["id"] = mid
@@ -161,7 +185,7 @@ def main():
     found = {}
     for f in glob.glob(os.path.join(HOME, ".claude", "sessions", "*.json")):
         try:
-            s = json.load(open(f))
+            s = json.load(open(f, encoding="utf-8"))  # (Windows' default is its code page)
             pid = int(s.get("pid"))
         except Exception:
             continue
@@ -175,7 +199,7 @@ def main():
             continue
         try:
             found[term] = read(path) if os.path.isfile(path) else {"model": None, "id": None, "effort": None, "ultracode": False,
-                "lastAt": None, "context": None, "cacheUntil": None, "transcript": path}
+                "lastAt": None, "context": None, "cacheUntil": None, "transcript": mixed(path)}
         except Exception:
             continue
     for term, info in found.items():
