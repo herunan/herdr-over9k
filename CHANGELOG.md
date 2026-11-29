@@ -4,6 +4,10 @@ What's new in each release of Over9k, newest first. Over9k help & options shows
 the entries of the releases you don't have yet, next to its Update button, so
 each one is a single line that reads on its own.
 
+## 0.3.3
+
+- The layout's picture: the whole window at work again, with the web app and the iOS simulator side by side in Preview
+
 ## 0.3.2
 
 - New pictures for the layout and every part, made for the gallery
