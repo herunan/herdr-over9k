@@ -12,7 +12,9 @@ import { FolderPick } from "./folder-pick.js";
 import { FilePick } from "./file-pick.js";
 import { makeLogo, dropLogo, logoView } from "./logo.js";
 import { helpTopics } from "./help.js";
-import { props, closeOverlay, openOverlay, theme, shared, setShared, home, appHome, pickFolder, exec, machines, readTextFile, notify, layout } from "herdr";
+import { props, closeOverlay, openOverlay, theme, setShared, appHome, machines, readTextFile, notify, layout } from "herdr";
+// Folders in one form on Windows (paths.js; over9k's, copied).
+import { shared, home, pickFolder, exec, fix } from "./paths.js";
 
 export const DEFAULTS = { keepUpToDate: false, handoffRule: false, todos: true, todoLog: true, todoSync: false, timeline: true, preview: true, claudeStatus: false, agyStatus: false, todoFile: false, layout: "expanded", model: true, effort: true, context: true, since: true, cache: true, github: true, dirty: true, sync: true, prs: true, stars: true, issues: true,
   subModel: true, subEffort: true, subContext: true, subTime: true,
@@ -201,7 +203,7 @@ export default class SidebarOptions extends View {
     const where = m ? { ...(shared("over9k.remoteLocations")?.[m] ?? {}), ...(o.computers?.[m] ?? {}) } : shared("over9k.locations") ?? {};
     const save = (key, value) => m
       ? this.set("computers", { ...(o.computers ?? {}), [m]: { ...(o.computers?.[m] ?? {}), [key]: value } })
-      : this.set("locations", { ...(o.locations ?? {}), [key]: value });
+      : this.set("locations", { ...(o.locations ?? {}), [key]: fix(value) });
     // Change… opens a folder chooser under the row (type, click through, or
     // Browse… here): the same on every computer (folder-pick.js).
     const place = (key, text) => v_flex().flex_none()
@@ -289,7 +291,8 @@ export default class SidebarOptions extends View {
     cx.notify();
     cx.spawn(async (cx) => {
       const r = await exec("sh", ["-c", MORE]).catch(() => null);
-      this.more = (r?.stdout ?? "").split("\n").filter((d) => d && d !== home() && !d.startsWith("/tmp/"));
+      // (Claude Code's sessions name their folders the Windows way: one form, once each.)
+      this.more = [...new Set((r?.stdout ?? "").split("\n").map(fix))].filter((d) => d && d !== home() && !d.startsWith("/tmp/"));
       this.scanning = false;
       cx.notify();
     });
