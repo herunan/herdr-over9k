@@ -4,6 +4,11 @@ What's new in each release of Over9k, newest first. Over9k help & options shows
 the entries of the releases you don't have yet, next to its Update button, so
 each one is a single line that reads on its own.
 
+## 0.3.4
+
+- Preview is called Simulator & Web Preview now: an iOS/Android simulator or your web app, live
+- Pictures: a supercharged gold title, the whole window with To-do, a local model and the voice option, and newer models
+
 ## 0.3.3
 
 - The layout's picture: the whole window at work again, with the web app and the iOS simulator side by side in Preview

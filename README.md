@@ -13,8 +13,8 @@ right next to them.
 - **See everything.** Every agent's status, model, context and last reply, with
   the subagents, background commands and hand-offs it started underneath, across
   all your projects and machines.
-- **Watch it get built.** Your web app, an iOS simulator or an Android emulator,
-  live beside the panes or in full. Click, tap, swipe and type in it.
+- **Simulator & web preview.** An iOS/Android simulator or your web app, live
+  beside the panes or in full. Click, tap, swipe and type in it.
 - **Never lose the thread.** Agentic to-dos your agents keep for you, a Timeline
   of every prompt, and your 5-hour and weekly limits before you hit them.
 - **Spend fewer tokens.** Expired chats restart from a short recap in one click,
@@ -108,9 +108,9 @@ from its latest session. Claude's need Over9k's session footer for Claude
 Code, and Gemini's the one for Antigravity (see [Session footers](#session-footers)). Hide any you don't use
 in Options.
 
-### [Preview](over9k-preview): what you're building, live
+### [Simulator & Web Preview](over9k-preview): iOS/Android and your web app, live
 
-![Over9k Preview](over9k-preview/preview.png)
+![Over9k Simulator & Web Preview](over9k-preview/preview.png)
 
 See the thing your agents are building without leaving Herdr. **Web** shows a
 page, usually your dev server, in a browser of its own: click, scroll and type
@@ -162,8 +162,8 @@ since Cmd+Tab belongs to macOS's own app switcher.
 The Over9k layout puts all seven in one window, with To-do, Timeline and Preview
 added to Herdr's own tab bar. Over9k help & options, at the bottom of the
 sidebar, decides what every row shows, which panels appear and what's set up
-for your agents, and its illustrated Help walks through every part, Preview
-and collapsed mode included.
+for your agents, and its illustrated Help walks through every part, the simulator & web
+preview and collapsed mode included.
 
 ### Always up to date, and set up your way
 
@@ -326,7 +326,7 @@ over9k/                   the layout: layouts/, mods/, keys.json (keys.macos.jso
   mods/over9k-tabs/       Herdr's tab bar, with To-do, Timeline and Preview added
   mods/over9k-todos/      the To-do panel, todo.sh (the `todo` command), its hook
   mods/over9k-prompts/    the Timeline panel
-  mods/over9k-preview/    the Preview: a web page or a simulator, live (+ over9k-preview-screen/, its frames)
+  mods/over9k-preview/    Simulator & Web Preview: iOS/Android or a web page, live (+ over9k-preview-screen/, its frames)
   mods/over9k-usage/      the usage rows
   mods/over9k-options/    Help & Options, setup.sh (what the switches set up)
   mods/over9k-menu/       right-click menus

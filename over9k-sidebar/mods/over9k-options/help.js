@@ -222,7 +222,7 @@ export function helpTopics(view, t) {
     part("Agents",
       topic("Status",
         frame(
-          agent("Write the release notes", { status: dot(t.blocked), l: "codex", two: true, info: facts("gpt-5.5", "med", pct(71), "2m") }),
+          agent("Write the release notes", { status: dot(t.blocked), l: "codex", two: true, info: facts("GPT-6.1 Terra", "med", pct(71), "2m") }),
           agent("Tidy the CSS", { status: dot(done), l: "pi", idle: true, two: true, info: facts("Qwen3 Coder", pct(88), "1h") }),
           agent("Fix the login bug", { status: spinner(), two: true, info: facts("Opus 5.5", "high", pct(42)) })), [
           line(dot(t.blocked), "Needs you"),
@@ -235,7 +235,7 @@ export function helpTopics(view, t) {
       topic("Agents view",
         frame(filter(true),
           section("Needs you", t.blocked, 1),
-          agent("Write the release notes", { status: dot(t.blocked), l: "codex", two: true, info: [div().text_color(GREEN).child("api"), ...facts("gpt-5.5", pct(71))] }),
+          agent("Write the release notes", { status: dot(t.blocked), l: "codex", two: true, info: [div().text_color(GREEN).child("api"), ...facts("GPT-6.1 Terra", pct(71))] }),
           section("Working", t.working, 2),
           agent("Fix the login bug", { status: spinner(), two: true, info: [div().text_color(BLUE).child("my-app"), ...facts("Opus 5.5", pct(42))] }),
           agent("Check the backups", { status: spinner(), two: true, info: [div().text_color(ORANGE).child("infra"), ...facts("laptop", "Opus 5.5", pct(12))] })), [
@@ -320,7 +320,7 @@ export function helpTopics(view, t) {
           note("Turn them on in Options › Session footers. Any you set up yourself comes back when off"),
         ])),
 
-    part("Preview",
+    part("Simulator & web preview",
       topic("Your web app",
         pvFrame(pvBar(pvSources(false), tool("arrow-left"), tool("rotate-cw"), pvField("localhost:3000"), tool("phone-portrait"), tool("external-link"), tool("maximize")), page()), [
           note("What your agents are building, live in Herdr: open it from Preview in the tab bar"),
@@ -330,7 +330,7 @@ export function helpTopics(view, t) {
           line(icon(`${IC}/external-link.svg`, 13), "Open it in your real browser"),
           note("Needs Chrome, Chromium, Brave or Edge"),
         ]),
-      topic("iOS simulator",
+      topic("iOS/Android simulator",
         side(pvFrame(pvBar(pvSources(true), pvField("iPhone 17 Pro", icon(`${IC}/apple.svg`, 12, t.foreground)), tool("house"), tool("lock"), tool("volume-2"), tool("rotate-ccw")),
           h_flex().py(10).justify_center().child(v_flex().w(64).h(118).p(4).rounded(14).bg(t.dim).child(v_flex().size_full().rounded(10).bg(t.background).p(5).gap(4)
             .child(bar(24, t.muted, 5)).child(h_flex().gap(3).child(div().size(14).rounded(4).bg(BLUE)).child(div().size(14).rounded(4).bg(GREEN)).child(div().size(14).rounded(4).bg(ORANGE)))

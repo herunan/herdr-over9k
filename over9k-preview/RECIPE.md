@@ -1,7 +1,7 @@
-# Over9k Preview
+# Over9k Simulator & Web Preview
 
-Part of [Over9k](../README.md): maximise your agentic productivity and visibility. What you're building, live, next to the agents building it: your web app in a
-browser of its own, or an iOS simulator or Android emulator, in a panel you
+Part of [Over9k](../README.md): maximise your agentic productivity and visibility. An iOS/Android simulator and web preview, live, next to the agents building
+it: an iOS simulator or Android emulator, or your web app in a browser of its own, in a panel you
 click, scroll and type in.
 
 ![Over9k Preview](preview.png)
