@@ -4,6 +4,10 @@ What's new in each release of Over9k, newest first. Over9k help & options shows
 the entries of the releases you don't have yet, next to its Update button, so
 each one is a single line that reads on its own.
 
+## 0.3.5
+
+- Pictures: a cleaner Over9k title, white-hot to pale gold
+
 ## 0.3.4
 
 - Preview is called Simulator & Web Preview now: an iOS/Android simulator or your web app, live
