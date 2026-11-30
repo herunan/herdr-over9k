@@ -69,11 +69,9 @@ export default class Tabs extends View {
         } catch {} finally { this.asking = false; }
       });
     });
-    // A tab being dragged to a new place: { id, x, y, at, active, target }.
-    // It is a press until it has lasted and moved (reach), so a click that
-    // slips still selects; target is the tab the line shows beside, and which side.
+    // A press on a tab, a drag once reach() says so; target is where the line shows.
     this.drag = null;
-    this.middle = null; // the tab a middle press began on: it closes only if let go there
+    this.middle = null; // the tab a middle press began on
     this.shown = undefined; // the panel last seen showing (its id, null when closed), set on first render
     this.timelineAt = 0; // when the Timeline button was last clicked to open it
   }
@@ -87,14 +85,15 @@ export default class Tabs extends View {
       props: { pane: term?.pane, terminal: agent.address, tab: c.id, alone, value: (!/^(\d+|tb?[0-9a-z]+)$/.test(c.name) && c.name !== agent.program?.name ? c.name : "") || agentTask(agent, term?.cwd), title: `Rename ${agent.program?.name ?? "agent"} session` } });
   }
 
-  // A press turns into a drag after 400ms and 12px (positions come scaled by zoom).
+  // A press turns into a drag once it has lasted and moved, so a click that slips
+  // is still a click (positions come scaled by zoom).
   reach(e) {
     const d = this.drag;
     if (d.active || Date.now() - d.at < 400 || Math.hypot(e.position.x - d.x, e.position.y - d.y) / (settings().zoom || 1) < 12) return false;
     return d.active = true;
   }
 
-  // Over a tab (the + passes the last one, after): the line goes on the half the pointer is in.
+  // Over a tab: the line goes on the side the pointer is on.
   hover(c, after, e, cx) {
     const d = this.drag;
     if (!d) return;
@@ -104,8 +103,7 @@ export default class Tabs extends View {
     cx.notify();
   }
 
-  // Where a drag would land among its space's tabs, one-based as tab.move counts,
-  // or null when that's where the tab already is.
+  // Where a drag would land, one-based as tab.move counts, or null if the tab wouldn't move.
   landing(tabs) {
     const d = this.drag, from = tabs.findIndex(x => x.id === d?.id), at = tabs.findIndex(x => x.id === d?.target?.id);
     if (!d?.active || from < 0 || at < 0) return null;
@@ -113,8 +111,7 @@ export default class Tabs extends View {
     return slot === from || slot === from + 1 ? null : slot > from ? slot : slot + 1;
   }
 
-  // The release: a drag moves its tab to the line; let go on the tab it began on
-  // (over, that tab's id) with nowhere to move to, it selects it.
+  // A drag moves its tab to the line; a press let go on its own tab (over) selects it.
   drop(cx, over) {
     const d = this.drag;
     if (!d) return;
@@ -131,9 +128,8 @@ export default class Tabs extends View {
     cx.notify();
   }
 
-  // Tabs wrap, and only the layout can make the bar taller: one line of tabs is
-  // 29 of its 42px, the other 13 being 6 above, 6 below and the 1px border.
-  // Called with the tabs' measured height (scaled by zoom), never in render.
+  // Only the layout can make the bar taller: the tabs' measured height (scaled by
+  // zoom) plus the bar's padding and border. Never called in render.
   fit(size) {
     if (checking()) return;
     const px = Math.max(42, Math.round(size.height / (settings().zoom || 1)) + 13);
@@ -169,7 +165,6 @@ export default class Tabs extends View {
       return h_flex().id(`tab-${c.id}`).relative().h(29).px(10).gap(7).rounded(7).items_center().flex_none().text_size(12.8)
         .border(1).border_color(c.active ? t.border : t.chrome).bg(c.active ? t.raised : t.chrome).text_color(c.active ? t.foreground : t.muted)
         .hover(s => s.bg(t.hover))
-        // Dragged: dimmed where it is, as the sidebar's rows are; nothing follows the pointer.
         .when(Boolean(this.drag?.active) && this.drag.id === c.id, el => el.opacity(0.5))
         .on_mouse_down("left", (e, cx) => {
           cx.stop_propagation();
@@ -178,7 +173,7 @@ export default class Tabs extends View {
         })
         .on_mouse_move((e, cx) => this.hover(c, e.local_position.x > e.bounds.width / 2, e, cx))
         .on_mouse_up("left", (_e, cx) => this.drop(cx, c.id))
-        // A middle click closes the tab, asking as its × does.
+        // A middle click closes the tab, as its × does.
         .on_mouse_down("middle", (_e, cx) => { cx.stop_propagation(); this.middle = c.id; })
         .on_mouse_up("middle", (_e, cx) => {
           cx.stop_propagation(); this.cancel(cx);
@@ -191,7 +186,7 @@ export default class Tabs extends View {
         .when(c.status === "working", el => el.child(svg("mods/workspace-chrome/spinner.svg").size(12).flex_none().text_color(t.working).spin(900)))
         .when(c.status === "blocked" || c.status === "done", el => el.child(div().size(6).rounded(3).bg(t[c.status])))
         .when(c.active, el => el.child(div().id(`close-${c.id}`).text_color(t.dim).on_mouse_down("left", stop).on_click((_e, cx) => { cx.stop_propagation(); closeAsk({ tabs: [c.id] }); }).child(svg("mods/pane/close.svg").size(12))))
-        // Where it would land: a line in the middle of the 6px gap on that side.
+        // The line where it would land, in the gap on that side.
         .when(landing !== null && this.drag.target.id === c.id, el => el.child(
           div().absolute().top(0).bottom(0).w(2).bg(t.accent)
             .when(this.drag.target.after, line => line.right(-5))
@@ -253,14 +248,13 @@ export default class Tabs extends View {
           }
         }).child(svg(icon).size(14)).child(label);
     };
-    // The tabs wrap onto more lines with the + after the last, and the bar grows
-    // with them (fit); the buttons on the right stay on the first line.
+    // The + wraps with the tabs; the buttons on the right stay on the first line.
     const end = shown.at(-1);
     return h_flex().id("tabs-root").size_full().min_w(0).px(10).pl(lightsPadding).pt(6).gap(6).items_start().bg(t.chrome).border_b(1).border_color(t.border)
-      // Let go between tabs: the drag still lands at its line.
+      // Let go between tabs.
       .on_mouse_up("left", (_e, cx) => this.drop(cx, null))
-      // A drag that leaves the bar, or whose button is no longer held (let go
-      // outside the window), is off. A press that only slips out is still a click.
+      // Leaving the bar, or letting go outside the window, ends a drag; a press
+      // that slips out is still a click.
       .on_window_mouse_move((e, cx) => {
         if (!this.drag) return;
         const p = e.local_position, b = e.bounds;
