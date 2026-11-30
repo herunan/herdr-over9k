@@ -73,6 +73,7 @@ export default class Tabs extends View {
     // It is a press until it has lasted and moved (reach), so a click that
     // slips still selects; target is the tab the line shows beside, and which side.
     this.drag = null;
+    this.middle = null; // the tab a middle press began on: it closes only if let go there
     this.shown = undefined; // the panel last seen showing (its id, null when closed), set on first render
     this.timelineAt = 0; // when the Timeline button was last clicked to open it
   }
@@ -97,9 +98,8 @@ export default class Tabs extends View {
   hover(c, after, e, cx) {
     const d = this.drag;
     if (!d) return;
-    const began = this.reach(e);
-    if (!d.active) return;
-    if (!began && d.target?.id === c.id && d.target.after === after) return;
+    this.reach(e);
+    if (!d.active || (d.target?.id === c.id && d.target.after === after)) return;
     d.target = { id: c.id, after };
     cx.notify();
   }
@@ -113,14 +113,15 @@ export default class Tabs extends View {
     return slot === from || slot === from + 1 ? null : slot > from ? slot : slot + 1;
   }
 
-  // The release: a drag moves its tab to the line, a press let go on a tab selects it.
-  drop(cx, onTab) {
+  // The release: a drag moves its tab to the line; let go on the tab it began on
+  // (over, that tab's id) with nowhere to move to, it selects it.
+  drop(cx, over) {
     const d = this.drag;
     if (!d) return;
     const tabs = spaces().find(p => p.active)?.tabs ?? [], index = this.landing(tabs);
     this.drag = null;
     if (index !== null) run("tab.move", { id: d.id, index });
-    else if (!d.active && onTab && tabs.some(x => x.id === d.id)) run("tab.select", { id: d.id });
+    else if (over === d.id && tabs.some(x => x.id === d.id)) run("tab.select", { id: d.id });
     cx.notify();
   }
 
@@ -131,8 +132,10 @@ export default class Tabs extends View {
   }
 
   // Tabs wrap, and only the layout can make the bar taller: one line of tabs is
-  // 29 of its 42px. Called with the tabs' measured height (scaled by zoom), never in render.
+  // 29 of its 42px, the other 13 being 6 above, 6 below and the 1px border.
+  // Called with the tabs' measured height (scaled by zoom), never in render.
   fit(size) {
+    if (checking()) return;
     const px = Math.max(42, Math.round(size.height / (settings().zoom || 1)) + 13);
     const block = find(layout(), "tabs");
     if (block && block.size?.px !== px) run("layout.resize", { id: "tabs", px });
@@ -170,20 +173,24 @@ export default class Tabs extends View {
         .when(Boolean(this.drag?.active) && this.drag.id === c.id, el => el.opacity(0.5))
         .on_mouse_down("left", (e, cx) => {
           cx.stop_propagation();
-          if (e.click_count === 2) { this.drag = null; return this.rename(c, agent, term); }
+          if (e.click_count === 2) return this.rename(c, agent, term);
           this.drag = { id: c.id, x: e.position.x, y: e.position.y, at: Date.now(), active: false, target: null };
         })
         .on_mouse_move((e, cx) => this.hover(c, e.local_position.x > e.bounds.width / 2, e, cx))
-        .on_mouse_up("left", (_e, cx) => this.drop(cx, true))
+        .on_mouse_up("left", (_e, cx) => this.drop(cx, c.id))
         // A middle click closes the tab, asking as its × does.
-        .on_mouse_down("middle", stop)
-        .on_mouse_up("middle", (_e, cx) => { cx.stop_propagation(); this.cancel(cx); closeAsk({ tabs: [c.id] }); })
+        .on_mouse_down("middle", (_e, cx) => { cx.stop_propagation(); this.middle = c.id; })
+        .on_mouse_up("middle", (_e, cx) => {
+          cx.stop_propagation(); this.cancel(cx);
+          const pressed = this.middle; this.middle = null;
+          if (pressed === c.id) closeAsk({ tabs: [c.id] });
+        })
         .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); this.cancel(cx); openOverlay({ mod: "over9k-menu", kind: "popup", width: 200, height: 150, props: { tab: "tab", target: { id: c.id, space: space.id } } }); })
         .when(Boolean(program?.icon), el => el.child(program.tint ? svg(program.icon).size(14).text_color(t.muted) : image(program.icon).size(14)))
         .child(div().max_w(170).truncate().child(c.zoomed ? `${name} Z` : name))
         .when(c.status === "working", el => el.child(svg("mods/workspace-chrome/spinner.svg").size(12).flex_none().text_color(t.working).spin(900)))
         .when(c.status === "blocked" || c.status === "done", el => el.child(div().size(6).rounded(3).bg(t[c.status])))
-        .when(c.active, el => el.child(div().id(`close-${c.id}`).text_color(t.dim).on_mouse_down("left", stop).on_click((_e, cx) => { cx.stop_propagation(); this.drag = null; closeAsk({ tabs: [c.id] }); }).child(svg("mods/pane/close.svg").size(12))))
+        .when(c.active, el => el.child(div().id(`close-${c.id}`).text_color(t.dim).on_mouse_down("left", stop).on_click((_e, cx) => { cx.stop_propagation(); closeAsk({ tabs: [c.id] }); }).child(svg("mods/pane/close.svg").size(12))))
         // Where it would land: a line in the middle of the 6px gap on that side.
         .when(landing !== null && this.drag.target.id === c.id, el => el.child(
           div().absolute().top(0).bottom(0).w(2).bg(t.accent)
@@ -251,23 +258,24 @@ export default class Tabs extends View {
     const end = shown.at(-1);
     return h_flex().id("tabs-root").size_full().min_w(0).px(10).pl(lightsPadding).pt(6).gap(6).items_start().bg(t.chrome).border_b(1).border_color(t.border)
       // Let go between tabs: the drag still lands at its line.
-      .on_mouse_up("left", (_e, cx) => this.drop(cx, false))
+      .on_mouse_up("left", (_e, cx) => this.drop(cx, null))
       // A drag that leaves the bar, or whose button is no longer held (let go
-      // outside the window), is off.
+      // outside the window), is off. A press that only slips out is still a click.
       .on_window_mouse_move((e, cx) => {
         if (!this.drag) return;
         const p = e.local_position, b = e.bounds;
-        if (e.pressed_button !== "left" || !p || !b || p.x < 0 || p.y < 0 || p.x > b.width || p.y > b.height) return this.cancel(cx);
-        if (this.reach(e)) cx.notify();
+        const out = p.x < 0 || p.y < 0 || p.x > b.width || p.y > b.height;
+        if (e.pressed_button !== "left" || (out && this.drag.active)) return this.cancel(cx);
+        if (!out && this.reach(e)) cx.notify();
       })
       .on_scroll_wheel(e => { if (Math.abs(e.delta.y) >= 1) run(e.delta.y > 0 ? "tab.prev" : "tab.next"); })
       .child(h_flex().id("tab-wrap").flex_1().min_w(0).flex_wrap().items_center().gap(6)
         .on_size_change(size => this.fit(size))
         .children(shown.map(item))
         // Dropped on the +, a tab goes last.
-        .child(button("tab-new", "+", () => { this.drag = null; openOverlay({ mod: "new-menu", kind: "popup", width: 250, height: 512 }); })
+        .child(button("tab-new", "+", () => openOverlay({ mod: "new-menu", kind: "popup", width: 250, height: 512 }))
           .on_mouse_move((e, cx) => { if (end) this.hover(end, true, e, cx); })
-          .on_mouse_up("left", (_e, cx) => this.drop(cx, false))))
+          .on_mouse_up("left", (_e, cx) => this.drop(cx, null))))
       .child(h_flex().flex_none().h(29).gap(3).items_center()
         .when(enabled.includes("files"), el => el.child(panelButton("files", "Files", "mods/files/file.svg")))
         .when(enabled.includes("changes"), el => el.child(panelButton("changes", "Changes", "mods/changes/changes.svg")))
