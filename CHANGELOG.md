@@ -4,6 +4,10 @@ What's new in each release of Over9k, newest first. Over9k help & options shows
 the entries of the releases you don't have yet, next to its Update button, so
 each one is a single line that reads on its own.
 
+## 0.3.10
+
+- Pictures: a bigger phone in the layout's Preview
+
 ## 0.3.9
 
 - Pictures: the simulator side of Preview says iOS / Android
