@@ -1,0 +1,270 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<link rel="stylesheet" href="https://rsms.me/inter/inter.css">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--chrome:#17181c;--bg:#1c1d21;--raised:#2a2c32;--hover:#25272c;--sel:#2b2e36;--border:#2c2e34;--pop:#1f2025;
+  --fg:#e8e9ec;--muted:#a3a7b0;--dim:#6b7079;--accent:#8ab4ff;--working:#e8b44a;--blocked:#ef6b5a;--done:#7aa2ff;--red:#ef6b6b;--green:#7cc98a;--yellow:#e3c15a;
+  --blue:#5b8def;--grn:#3fae6a;--orange:#e3814f;--purple:#8b7cf6}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1200px;height:750px;overflow:hidden;background:#07080b;color:var(--fg);font-family:"Inter",system-ui,sans-serif;font-feature-settings:"cv11","ss01";-webkit-font-smoothing:antialiased;font-size:13px}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+.row{display:flex;align-items:center}.col{display:flex;flex-direction:column}.f1{flex:1;min-width:0}.trunc{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ic{display:inline-block;width:14px;height:14px;flex:none;background:currentColor;-webkit-mask:var(--u) center/contain no-repeat}
+.logo{flex:none}
+.stage{position:absolute;inset:0;overflow:hidden;background:radial-gradient(820px 560px at 0% 0%, rgba(40,190,255,.30), transparent 62%),radial-gradient(760px 600px at 108% 105%, rgba(255,176,30,.20), transparent 60%),radial-gradient(600px 400px at 70% -10%, rgba(80,120,255,.18), transparent 60%),linear-gradient(180deg,#081022,#05070d)}
+.grid{position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px);background-size:40px 40px;-webkit-mask:radial-gradient(900px 600px at 30% 30%,#000,transparent 75%)}
+.title{font-weight:900;letter-spacing:-.045em;line-height:.92;background:linear-gradient(100deg,#fff 0%,#e6dcff 35%,#8ff3d6 70%,#ffb17a 100%);-webkit-background-clip:text;color:transparent;filter:drop-shadow(0 0 30px rgba(140,110,255,.45))}
+.part{font-weight:850;letter-spacing:-.04em;line-height:.95;color:#fff}
+.kick{font-size:14px;font-weight:700;letter-spacing:2.2px;text-transform:uppercase;color:#cbbcff}
+.bene{font-weight:700;letter-spacing:-.025em;line-height:1.12;color:#f4f2ff}
+.bene b{background:none;color:#4fe3ff;-webkit-text-fill-color:#4fe3ff;text-shadow:0 0 22px rgba(79,227,255,.35)}
+.bene b.au{color:#ffc93a;-webkit-text-fill-color:#ffc93a;text-shadow:0 0 22px rgba(255,201,58,.35)}
+.chip{white-space:nowrap;height:40px;padding:0 16px;border-radius:20px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);font-size:17px;font-weight:600;gap:9px}
+.chip .ic{width:18px;height:18px;color:#8ff3d6}
+.mock{position:absolute;filter:drop-shadow(0 40px 80px rgba(0,0,0,.6))}
+.card{background:rgba(23,24,28,.94);border:1px solid rgba(255,255,255,.12);border-radius:12px;overflow:hidden;box-shadow:0 0 70px rgba(59,200,255,.12)}
+.glass{background:rgba(24,22,34,.5);backdrop-filter:blur(26px) saturate(1.4)}
+/* sidebar pieces */
+.space{height:30px;margin:2px 6px 0;padding:0 9px;gap:8px;border-radius:7px;font-size:13.5px}
+.space.on{background:var(--sel)}
+.badge{font-size:11.5px;gap:7px;color:var(--dim)}
+.agent{margin:0 6px;padding:3px 8px 3px 4px;gap:8px;border-radius:7px}
+.agent .st{width:15px;display:flex;justify-content:center;flex:none}
+.nm{font-size:13px;line-height:16px}.dt{font-size:11px;color:var(--dim);line-height:14px}
+.dot{width:8px;height:8px;border-radius:4px;flex:none}
+.spin{width:12px;height:12px;border-radius:50%;border:1.7px solid rgba(232,180,74,.25);border-top-color:var(--working);border-right-color:var(--working);flex:none}
+.sub{height:23px;margin:0 6px;padding:0 8px 0 15px;gap:6px;font-size:12px;color:var(--muted)}
+.sub .rail{width:10px;height:23px;position:relative;flex:none}.sub .rail::before{content:"";position:absolute;left:4px;top:0;bottom:0;width:1.5px;background:#3a3d44}.sub.last .rail::before{bottom:50%}
+.link{height:16px;padding:0 4px;border-radius:4px;font-size:10px;gap:2px}
+.g{color:var(--green)}.y{color:var(--yellow)}.r{color:var(--red)}.d{color:var(--dim)}.m{color:var(--muted)}.o{color:#e8915a}
+.head{height:44px;padding:0 14px;gap:9px;border-bottom:1px solid rgba(255,255,255,.07);font-size:14px}
+.pill{font-size:11px;padding:2px 7px;border-radius:5px;background:var(--raised);color:var(--muted)}
+.mrow{height:34px;margin:0 6px;padding:0 10px;gap:11px;border-radius:8px;font-size:13.5px}
+.mrow.on{background:var(--sel)}
+.mhead{padding:10px 16px 4px;font-size:11.5px;color:var(--dim)}
+.btn2{height:22px;padding:0 8px;border-radius:6px;border:1px solid var(--border);font-size:11.5px;color:var(--dim);display:flex;align-items:center;gap:4px}
+.todo{height:36px;margin:0 6px;padding:0 10px;gap:10px;font-size:13.5px}
+.ring{width:15px;height:15px;border-radius:8px;border:1.7px solid var(--blue);flex:none;display:flex;align-items:center;justify-content:center}
+.tl{gap:10px;padding:8px 14px}
+.tlc{flex:1;min-width:0;padding:10px 12px;border-radius:9px;background:var(--chrome);gap:4px;display:flex;flex-direction:column}
+.bar{height:7px;border-radius:4px;background:#2d3038;overflow:hidden}.bar i{display:block;height:100%;border-radius:4px}
+.tool{width:26px;height:26px;border-radius:6px;display:flex;align-items:center;justify-content:center;color:var(--dim);flex:none}.tool .ic{width:14px;height:14px}.tool.on{background:var(--raised);color:var(--fg)}
+.seg{padding:1px;gap:1px;border-radius:7px;border:1px solid var(--border)}
+.addr{height:28px;padding:0 10px;border-radius:7px;border:1px solid var(--border);background:var(--bg);font-size:12.5px;gap:6px}
+.phone{border-radius:38px;background:#0b0b0d;padding:8px;box-shadow:0 30px 80px rgba(0,0,0,.6),0 0 0 1.5px #3a3b40}
+.screen{border-radius:31px;overflow:hidden;position:relative;height:100%;background:linear-gradient(170deg,#ffb17a,#ff5f8f 45%,#7b5cff)}
+.island{position:absolute;top:9px;left:50%;transform:translateX(-50%);width:68px;height:20px;border-radius:10px;background:#000}
+.chk{width:16px;height:16px;border-radius:4px;background:#8ab4ff;display:flex;align-items:center;justify-content:center;flex:none}
+.rsq{width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-weight:650;font-size:14px;position:relative;margin:3px auto}
+.rag{height:26px;margin:0 6px;border-radius:6px;gap:4px;justify-content:center}
+.tag2{white-space:nowrap;height:33px;padding:0 13px;border-radius:17px;background:rgba(255,255,255,.06);border:1px solid rgba(158,246,255,.18);font-size:15.5px;font-weight:550;color:#f1eefc;display:flex;align-items:center;gap:6px}
+.tag2.new{border-color:rgba(143,243,214,.55);background:rgba(143,243,214,.1)}
+.tag2.new::after{content:"NEW";font-size:9px;font-weight:800;letter-spacing:.8px;color:#062018;background:#8ff3d6;border-radius:4px;padding:1px 4px}
+.ssj{position:relative;display:inline-block;isolation:isolate}
+.ssj::before{content:none}
+.ssj .title{font-weight:900;letter-spacing:-.05em;background:linear-gradient(115deg,#3be8ff 0%,#9ef6ff 30%,#ffffff 48%,#ffe680 64%,#ffb800 100%);-webkit-background-clip:text;color:transparent;filter:drop-shadow(-10px 0 22px rgba(40,200,255,.55)) drop-shadow(10px 0 22px rgba(255,190,40,.5))}
+.ssj svg{display:none;position:absolute;inset:-34% -10% -26%;width:120%;height:160%;overflow:visible;z-index:-1}
+.ssj polyline{fill:none;stroke:#fff6c2;stroke-width:1.1;stroke-linejoin:miter;filter:drop-shadow(0 0 2px #ffe066) drop-shadow(0 0 5px #ffb000)}
+.bene b{background:none;color:#4fe3ff;-webkit-text-fill-color:#4fe3ff;text-shadow:0 0 22px rgba(79,227,255,.35)}
+.bene b.au{color:#ffc93a;-webkit-text-fill-color:#ffc93a;text-shadow:0 0 22px rgba(255,201,58,.35)}
+.kick{color:#bdf6ff}
+.tag2.new{border-color:rgba(255,201,58,.5);background:rgba(255,201,58,.07)}
+.tag2.new::after{background:#ffc93a;color:#1a1200}
+</style></head><body><div id="root"></div>
+<script>
+const I = (n, s = "") => `<i class="ic" style="--u:url(i/${n}.svg);${s}"></i>`;
+const L = (n, s = 15) => `<img class="logo" src="i/${n}.svg" style="width:${s}px;height:${s}px">`;
+const pct = (n) => `<span class="${n >= 80 ? "r" : n >= 50 ? "y" : "g"}">${n}%</span>`;
+const spin = `<div class="spin"></div>`, dot = (c) => `<div class="dot" style="background:${c}"></div>`;
+const sp = (name, color, extra = "", on = false) => `<div class="row space ${on ? "on" : ""}"><span style="color:${color};font-weight:500">${name}</span>${extra}</div>`;
+const ag = (st, logo, name, dt, chips = "", lit = "") => `<div class="row agent" style="${lit ? `background:${lit}26` : ""}"><div class="st">${st}</div>${L(logo)}<div class="col f1"><div class="row"><div class="nm trunc f1">${name}</div>${chips}</div><div class="dt trunc">${dt}</div></div></div>`;
+const sub = (k, name, dt, last = false, extra = "") => `<div class="row sub ${last ? "last" : ""}"><div class="rail"></div>${I(k, "width:12px;height:12px;color:var(--dim)")}<span class="trunc f1">${name}</span>${extra}<span class="d" style="font-size:11px">${dt}</span></div>`;
+const gitb = (s) => `<div class="row badge">${s}</div>`;
+const gh = I("github", "width:13px;height:13px");
+const tb = (n, on) => `<div class="tool ${on ? "on" : ""}">${I(n)}</div>`;
+const HL = "Maximise your agentic productivity and visibility";
+
+// A part's picture: the headline, Over9k + its name, one line of what it's for; the UI on the right.
+const part = (name, bene, mock, { w = 470, ps = 86 } = {}) => `<div class="stage"><div class="grid"></div>
+  <div style="position:absolute;left:64px;top:0;bottom:0;width:${w}px;display:flex;flex-direction:column;justify-content:center">
+    <div class="kick" style="line-height:1.5">${HL}</div>
+    <div class="ssj" style="font-size:86px;margin-top:22px"><div class="title" style="font-size:inherit">Over9k</div><svg viewBox="0 0 100 40" preserveAspectRatio="none"><polyline points="2,8 9,14 6,17 14,24"/><polyline points="93,4 87,11 91,13 84,21"/><polyline points="97,30 90,27 92,33 85,36"/><polyline points="40,1 44,5 41,7 46,10" style="opacity:.7"/></svg></div>
+    <div class="part" style="font-size:${ps}px">${name}</div>
+    <div class="bene" style="font-size:36px;margin-top:26px">${bene}</div>
+  </div>${mock}</div>`;
+
+const sidebarMock = (extra = "") => `<div class="card glass col" style="width:320px;height:620px">
+    <div class="row head" style="border:0"><span style="font-weight:650">Herdr</span><div class="f1"></div>${I("search", "color:var(--dim)")}${I("panel-left", "color:var(--dim)")}</div>
+    <div class="row" style="height:30px;padding:0 12px;gap:10px;font-size:12px;color:var(--dim)">${I("monitor", "width:13px;height:13px")}<b style="color:var(--fg);font-weight:600;white-space:nowrap">This computer</b>${dot("var(--green)")}<div class="f1"></div><span class="row" style="gap:4px;height:20px;padding:0 6px;white-space:nowrap;flex:none;border:1px solid rgba(111,105,247,.6);background:rgba(111,105,247,.16);border-radius:6px;font-size:11px;color:#c9c5ff;font-weight:600">${I("qwen", "width:11px;height:11px;color:#8f89ff")}Qwen3.8 <span style="color:#7cc98a;font-weight:500">local</span></span></div>
+    ${sp("storefront", "var(--blue)", gitb(`${gh}<span class="y">4</span><span class="g">↑2</span>`), true)}
+    ${ag(spin, "claude", "Checkout redesign", `Opus 5.5 · high · ${pct(42)}`)}
+    ${sub("subagent", "Audit the cart tests", "2m")}
+    ${sub("bot", "Update the API schema", "1m", false, `<span class="row link" style="background:#8b7cf626;color:#a99cff">${I("bot", "width:9px;height:9px")}→</span>`)}
+    ${sub("cpu", "npm run dev", "18m", true)}
+    ${ag(dot("var(--blocked)"), "codex", "Fix flaky payment webhook", `GPT-6.1 Terra · ${pct(71)} · 4m`)}
+    ${ag(spin, "pi", "Tidy the CSS", `Qwen3.8 Coder · local · ${pct(24)}`)}
+    ${sp("api", "var(--grn)", gitb(`${gh}<span class="r">↓1</span>`))}
+    ${ag(spin, "claude", "Update the API schema", `Opus 5.5 · ${pct(18)}`, `<span class="row link" style="background:#8b7cf626;color:#a99cff">→${I("bot", "width:9px;height:9px")}</span>`, "#8b7cf6")}
+    ${sp("ios-app", "var(--orange)")}
+    ${ag(dot("var(--done)"), "claude", "Onboarding screens", `Fable 5.2 · ${pct(33)} · now`)}
+    <div class="row" style="height:36px;margin-top:8px;padding:0 12px;gap:10px;font-size:12px;color:var(--dim);border-top:1px solid rgba(255,255,255,.07)">${I("server", "width:13px;height:13px")}<b style="color:var(--fg);font-weight:600">studio-mac</b>${dot("var(--green)")}</div>
+    ${ag(dot("var(--done)"), "codex", "Check the deploy", `GPT-6.1 Terra · ${pct(12)} · 1h`)}
+    ${extra}
+  </div>`;
+
+const site = () => `<div style="flex:1;min-height:0;margin:6px;border-radius:7px;background:#f7f5f0;color:#1c1f24;overflow:hidden">
+  <div class="row" style="height:46px;padding:0 16px;gap:16px;background:#fff;border-bottom:1px solid #ebe7de;font-size:13px"><b style="color:#1f6b45;font-size:15px">Orchard</b><b>Shop</b><span style="color:#888">Farms</span><span style="margin-left:auto;background:#1f6b45;color:#fff;font-weight:600;padding:7px 11px;border-radius:7px;font-size:12px">Cart · 3</span></div>
+  <div style="padding:18px 16px 0"><div style="font-size:24px;font-weight:750;letter-spacing:-.6px">Checkout</div><div style="color:#888;font-size:12.5px;margin:2px 0 14px">One page. No steps.</div>
+  <div class="col" style="gap:9px">${["Ada Lovelace", "12 Orchard Lane, London N1 7AB", "•••• 4242"].map((v, i) => `<div class="row" style="height:34px;border:1px solid ${i == 1 ? "#1f6b45" : "#e2ddd2"};border-radius:7px;background:#fff;padding:0 11px;font-size:12.5px;color:#333">${v}</div>`).join("")}
+  <div class="row" style="height:38px;border-radius:8px;background:#1f6b45;color:#fff;font-weight:650;justify-content:center;font-size:14px;margin-top:4px">Pay £128.00</div></div></div></div>`;
+const phone = (w, h, st = "") => `<div class="phone" style="width:${w}px;height:${h}px;${st}"><div class="screen" style="background:#f7f5f0;color:#1c1f24"><div class="island"></div>
+  <div style="position:absolute;inset:0;display:flex;flex-direction:column;padding:38px 12px 14px">
+    <div class="row" style="height:30px;font-size:12px"><b style="color:#1f6b45;font-size:14px">Orchard</b><span style="margin-left:auto;background:#1f6b45;color:#fff;font-weight:600;padding:4px 8px;border-radius:6px;font-size:10px">Cart · 3</span></div>
+    <div style="font-size:19px;font-weight:750;letter-spacing:-.5px;margin-top:8px">Checkout</div><div style="color:#888;font-size:10.5px;margin:1px 0 10px">One page. No steps.</div>
+    <div class="col" style="gap:7px">${["Ada Lovelace", "12 Orchard Lane", "•••• 4242"].map((v, i) => `<div class="row" style="height:30px;border:1px solid ${i == 1 ? "#1f6b45" : "#e2ddd2"};border-radius:7px;background:#fff;padding:0 9px;font-size:11px;color:#333">${v}</div>`).join("")}</div>
+    <div class="row" style="height:34px;border-radius:17px;background:#000;color:#fff;font-weight:650;justify-content:center;font-size:12.5px;margin-top:auto;gap:4px"> Pay</div>
+    <div class="row" style="height:34px;border-radius:17px;background:#1f6b45;color:#fff;font-weight:650;justify-content:center;font-size:12.5px;margin-top:7px">Pay £128.00</div>
+  </div></div></div>`;
+// The Preview, split on the diagonal: Web on the upper left, App (an iPhone simulator, the same app) on the lower right.
+const splitPanel = (st, { poly = "78% 0,100% 0,100% 100%,22% 100%", line = [78, 0, 22, 100], pw = 190, ph = 384, pos = "right:9%;bottom:5%", webAt = "left:12px;bottom:12px", appAt = "right:12px;top:54px", appAddr = true } = {}) => `<div style="position:relative;${st}">
+  <div class="card col" style="position:absolute;inset:0;background:var(--chrome)">
+    <div class="row" style="height:42px;padding:0 8px;gap:4px;border-bottom:1px solid var(--border)"><div class="row seg">${tb("globe", 1)}${tb("smartphone")}</div>${tb("arrow-left")}${tb("rotate-cw")}<div class="row addr f1">localhost:5173</div></div>${site()}</div>
+  <div class="card" style="position:absolute;inset:0;background:radial-gradient(120% 80% at 70% 60%,#23252c,#16171c);clip-path:polygon(${poly})">
+    <div class="row" style="position:absolute;left:0;right:0;top:0;height:42px;padding:0 8px;gap:4px;border-bottom:1px solid var(--border);background:var(--chrome)"><div class="f1"></div>${appAddr ? `<div class="row addr">${I("apple", "width:12px;height:12px")}iPhone 17 Pro</div>` : ""}${tb("house")}${tb("rotate-ccw")}<div class="row seg">${tb("globe")}${tb("smartphone", 1)}</div></div>
+    <div style="position:absolute;${pos};zoom:${pw / 190}">${phone(190, 384)}</div></div>
+  <svg style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none" viewBox="0 0 100 100" preserveAspectRatio="none"><line x1="${line[0]}" y1="${line[1]}" x2="${line[2]}" y2="${line[3]}" stroke="#3be8ff" stroke-width="2.5" vector-effect="non-scaling-stroke"/></svg>
+  <span style="position:absolute;${webAt};background:#3be8ff;color:#04141c;padding:3px 8px;border-radius:5px;font-size:11px;font-weight:800;letter-spacing:.6px">WEB</span>
+  <span style="position:absolute;${appAt};background:#ffc93a;color:#1a1200;padding:3px 8px;border-radius:5px;font-size:11px;font-weight:800;letter-spacing:.6px">iOS / ANDROID</span>
+</div>`;
+const webPanel = (w, h) => `<div class="card col" style="width:${w}px;height:${h}px;background:var(--chrome)">
+  <div class="row" style="height:42px;padding:0 8px;gap:4px;border-bottom:1px solid var(--border)"><div class="row seg">${tb("globe", 1)}${tb("smartphone")}</div>${tb("arrow-left")}${tb("rotate-cw")}<div class="row addr f1">localhost:5173</div>${tb("maximize")}</div>${site()}</div>`;
+
+const scenes = {
+  hero: () => `<div class="stage"><div class="grid"></div>
+    <div style="position:absolute;left:56px;top:40px;right:56px">
+      <div class="row" style="gap:28px;align-items:center">
+        <div class="ssj" style="font-size:104px"><div class="title" style="font-size:inherit">Over9k</div><svg viewBox="0 0 100 40" preserveAspectRatio="none"><polyline points="2,8 9,14 6,17 14,24"/><polyline points="93,4 87,11 91,13 84,21"/><polyline points="97,30 90,27 92,33 85,36"/><polyline points="40,1 44,5 41,7 46,10" style="opacity:.7"/></svg></div>
+        <div class="bene" style="font-size:40px;line-height:1.05">Maximise your agentic <b>productivity</b><br>and <b class=au>visibility</b>.</div>
+      </div>
+      <div class="row" style="flex-wrap:wrap;gap:7px;margin-top:18px">
+        ${["Agents, subagents &amp; where they work", "Model, effort &amp; context", "GitHub at a glance", "Launcher &amp; switcher", "Local LLMs", "Session timeline", "Tokens per prompt", "Clear + recap", "Agentic to-dos", "Usage bars", "Custom options", "One-click updates"].map((t) => `<div class="tag2" style="height:29px;font-size:14px;padding:0 11px">${t}</div>`).join("")}
+        ${["iOS/Android simulator &amp; web preview", "Your logo", "Translucent", "Collapsed mode"].map((t) => `<div class="tag2 new" style="height:29px;font-size:14px;padding:0 11px">${t}</div>`).join("")}
+        <div class="tag2 new" style="height:29px;font-size:14px;padding:0 11px">${I("mic", "width:14px;height:14px;color:#4fe3ff")}Superwhisper option</div>
+      </div>
+    </div>
+    <div style="position:absolute;left:56px;top:272px;-webkit-mask:linear-gradient(to bottom,#000 0,#000 448px,transparent 490px)">
+      <div class="card row" style="width:1088px;height:600px;align-items:stretch;background:rgba(17,18,22,.92)">
+        <div style="width:266px;flex:none;overflow:hidden;border-right:1px solid rgba(255,255,255,.07)" class="glass">
+          <div class="row head" style="border:0;gap:8px"><div style="width:22px;height:22px;border-radius:6px;background:#ffc93a;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:12px;color:#fff">N</div><b style="letter-spacing:-.3px">northwind</b><div style="width:1px;height:14px;background:rgba(255,255,255,.2)"></div><span class="m">Herdr</span><div class="f1"></div>${I("panel-left", "color:var(--dim)")}</div>
+          ${sidebarMock().replace(/^[\s\S]*?<\/div>\s*<div class="row" style="height:30px/, '<div class="col"><div class="row" style="height:30px')}
+        </div>
+        <div class="col f1" style="padding:8px;gap:8px;min-width:0">
+          <div class="row" style="gap:6px;height:30px;font-size:12.5px;white-space:nowrap">
+            <div class="row" style="gap:7px;height:30px;padding:0 11px;border-radius:7px;background:var(--raised)">${L("claude", 14)}Checkout redesign${spin}</div>
+            <div class="row m" style="gap:7px;padding:0 9px">${L("codex", 14)}Payment webhook${dot("var(--blocked)")}</div>
+            <div class="f1"></div>
+            <div class="row" style="gap:5px;padding:0 9px;height:30px;border-radius:7px;background:var(--raised)">${I("circle-check", "width:13px;height:13px")}To-do</div>
+            <div class="row m" style="gap:5px;padding:0 8px">${I("timeline", "width:13px;height:13px")}Timeline</div>
+            <div class="row" style="gap:5px;padding:0 9px;height:30px;border-radius:7px;background:var(--raised)">${I("preview", "width:13px;height:13px")}Preview</div>
+          </div>
+          <div class="row f1" style="gap:8px;align-items:stretch;min-height:0">
+            <div class="card col" style="width:372px;flex:none;background:var(--bg);border-color:rgba(138,180,255,.5);position:relative">
+              <div class="row head" style="height:36px;font-size:12.5px">${L("claude", 14)}Claude Code<span class="d">~/code/storefront</span><div class="f1"></div>${spin}</div>
+              <div class="mono" style="padding:12px 14px;font-size:12.5px;line-height:21px">
+                <div style="background:#26282e;border-radius:6px;padding:5px 9px;margin-bottom:8px">❯ make checkout one page, and keep the address autocomplete working</div>
+                <div><span class="g">●</span> I'll fold the three steps into one page.</div>
+                <div><span class="g">●</span> <b>Update</b>(src/checkout/Checkout.tsx)</div><div class="d">  ⎿ 38 additions and 61 removals</div>
+                <div><span class="g">●</span> <b>Task</b>(Audit the cart tests)</div><div class="d">  ⎿ Running in the background</div>
+                <div><span class="g">●</span> <b>Bash</b>(npm test -- checkout)</div><div class="d">  ⎿ <span class="g">48 passed</span>, 0 failed (9.2s)</div>
+                <div><span class="g">●</span> Done. It's live in the Preview, web and iOS.</div></div>
+              <div class="row" style="margin:6px 14px;height:40px;padding:0 14px 0 6px;gap:10px;border-radius:20px;background:rgba(30,30,38,.95);border:1px solid rgba(255,255,255,.14);align-self:flex-start;box-shadow:0 0 24px rgba(59,232,255,.2)">
+                <div style="width:28px;height:28px;border-radius:14px;background:#4fe3ff;display:flex;align-items:center;justify-content:center">${I("mic", "width:14px;height:14px;color:#04141c")}</div>
+                <div class="row" style="gap:2px;height:20px">${[6, 12, 18, 10, 20, 14, 8, 16, 12, 6].map((h) => `<i style="display:block;width:2.5px;height:${h}px;border-radius:2px;background:#fff"></i>`).join("")}</div>
+                <span style="font-size:13px">“now add Apple Pay”</span></div>
+            </div>
+            <div class="col f1" style="gap:8px;min-width:0">
+              ${splitPanel("height:360px", { poly: "57% 0,100% 0,100% 100%,57% 100%", line: [57, 0, 57, 100], pw: 144, pos: "right:20px;bottom:2%", webAt: "right:calc(43% + 10px);top:52px", appAt: "left:calc(57% + 10px);top:48px", appAddr: false })}
+              <div class="card col" style="background:var(--chrome)">
+                <div class="row head" style="height:40px"><b style="font-weight:650">To-do</b><span class="pill">3 open</span><div class="f1"></div><span class="row" style="gap:4px;font-size:12px;color:var(--accent);background:var(--raised);padding:2px 7px;border-radius:5px">${I("log", "width:11px;height:11px")}Log</span><span class="row d" style="gap:4px;font-size:12px;margin-left:6px">${I("sync", "width:11px;height:11px")}Sync</span></div>
+                ${[["Make checkout one page", spin, ""], ["Add Apple Pay", "", "today"], ["Lighthouse score above 90", "", "@fri"]].map(([t, sp, w]) => `<div class="row todo" style="height:32px"><div class="ring"></div><span class="f1 trunc">${t}</span>${sp}<span class="d" style="font-size:11.5px">${w}</span></div>`).join("")}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>`,
+  sidebar: () => part("Sidebar", "Every project and every agent, <b>in one list</b>.", `<div class="mock" style="left:492.3px;top:53.8px;zoom:1.3">${sidebarMock()}</div>`),
+
+  launcher: () => part("Launcher", "Start, resume or run local, <b class=au>from one key</b>.", `<div class="mock" style="left:375.0px;top:69.4px;zoom:1.6"><div class="card col" style="width:330px;padding:6px 0 8px;background:var(--pop)">
+    <div class="mhead">Start an agent</div>
+    <div class="row mrow on">${L("claude")}<span class="f1">Claude Code</span><span class="btn2" style="color:var(--fg)">Pinned</span></div>
+    <div class="row mrow">${L("codex")}<span class="f1">Codex</span></div>
+    <div class="row mrow">${L("pi")}<span class="f1">Pi</span><span class="btn2">Model ${I("chevron-right", "width:9px;height:9px")}</span></div>
+    <div class="row mrow">${I("branch", "color:var(--muted)") .replace("branch", "folder")}<span class="f1">New worktree</span></div>
+    <div style="height:1px;background:var(--border);margin:6px 10px"></div>
+    <div class="mhead">Resume a session</div>
+    <div class="row mrow">${L("claude")}<span class="f1">Claude Code</span><span class="d">12</span>${I("chevron-right", "width:11px;height:11px;color:var(--dim)")}</div>
+    <div class="row mrow">${L("codex")}<span class="f1">Codex</span><span class="d">4</span>${I("chevron-right", "width:11px;height:11px;color:var(--dim)")}</div>
+    <div style="height:1px;background:var(--border);margin:6px 10px"></div>
+    <div class="row mrow">${I("qwen", "color:#6f69f7")}<span class="f1">Qwen3.8 Coder</span><span class="g" style="font-size:12px">running</span><span class="btn2">Stop</span></div>
+  </div></div>`),
+
+  todo: () => part("To-do", "To-dos your agents <b>keep for you</b>.", `<div class="mock" style="left:375.0px;top:84.4px;zoom:1.6"><div class="card col" style="width:350px;padding-bottom:10px">
+    <div class="row head"><b style="font-weight:650">To-do</b><span class="pill">3 open</span><div class="f1"></div><span class="row" style="gap:4px;font-size:12px;color:var(--accent);background:var(--raised);padding:2px 7px;border-radius:5px">${I("log", "width:11px;height:11px")}Log</span><span class="row d" style="gap:4px;font-size:12px">${I("sync", "width:11px;height:11px")}Sync</span></div>
+    <div class="row" style="margin:10px 12px;height:34px;padding:0 11px;border-radius:8px;background:var(--bg);border:1px solid var(--border);font-size:13px;color:var(--dim)">Add a to-do (#project @when)</div>
+    ${[["Make checkout one page", "today 18:00", spin], ["Keep the address autocomplete", "", ""], ["Move the coupon box", "@fri", ""]].map(([t, w, s]) => `<div class="row todo"><div class="ring"></div><span class="f1 trunc">${t}</span>${s}<span class="d" style="font-size:11.5px">${w}</span></div>`).join("")}
+    <div class="row" style="height:30px;padding:0 16px;gap:7px;font-size:12px;color:var(--dim)">${I("chevron-down", "width:10px;height:10px")}Done <span class="m">12</span></div>
+    ${["Fix the currency rounding", "Cache the product images"].map((t) => `<div class="row todo"><div class="ring" style="background:var(--blue)">${I("check", "width:9px;height:9px;color:#111")}</div><span class="f1 trunc d" style="text-decoration:line-through">${t}</span></div>`).join("")}
+  </div></div>`),
+
+  timeline: () => part("Timeline", "Every prompt: what it did, <b class=au>how long</b>, how much.", `<div class="mock" style="left:372.5px;top:84.4px;zoom:1.6"><div class="card col" style="width:370px;padding-bottom:6px">
+    <div class="row head"><b style="font-weight:650">Timeline</b><span class="pill">6 prompts</span><div class="f1"></div><span class="d" style="font-size:12px">context 42%</span></div>
+    ${[["#6", "16:21", "make checkout one page", `<span style="color:var(--working)">working</span> · 2m 14s · ↓ 6.8k`, true], ["#5", "15:58", "why does the webhook fail on staging?", "done 16:02 · 4m · ↓ 9.1k · 3 files"], ["#4", "15:31", "add a skeleton loader to the cart", "done 15:36 · 5m · ↓ 7.4k · 2 files"]].map(([n, at, t, info, live]) => `<div class="row tl" style="align-items:flex-start"><div style="margin-top:12px;width:11px;height:11px;border-radius:6px;flex:none;border:2px solid ${live ? "var(--working)" : "var(--border)"};${live ? "background:var(--working)" : ""}"></div><div class="tlc" style="${live ? "background:var(--raised)" : ""}"><div class="d" style="font-size:11px">${n}  ${at}</div><div style="font-size:14px">${t}</div><div class="d" style="font-size:11.5px">${info}</div></div></div>`).join("")}
+  </div></div>`),
+
+  usage: () => part("Usage", "Your limits, <b>before you hit them</b>.", `<div class="mock" style="left:350.6px;top:95.3px;zoom:1.7"><div class="card col" style="width:350px;padding:8px 0">
+    ${[["Claude", "Max", "3h 12m", 64, true], ["Codex", "Plus", "5d 2h", 23], ["Gemini", "Pro", "47m", 88]].map(([n, p, t, v, open]) => `<div class="row" style="height:36px;padding:0 14px;gap:8px;font-size:14px"><span class="m">${n}</span><span style="font-size:11px;padding:2px 6px;border-radius:5px;background:var(--raised);color:var(--accent)">${p}</span><div class="f1"></div><span class="d" style="font-size:12.5px">${t}</span><span style="width:40px;text-align:right">${pct(v)}</span>${I(open ? "chevron-down" : "chevron-right", "width:11px;height:11px;color:var(--dim)")}</div>${open ? `<div class="col" style="gap:9px;padding:4px 14px 12px">${[["5 hours", 64, "#e3c15a", "3h 12m"], ["Week", 41, "#7cc98a", "4d 13h"], ["Week, Opus", 12, "#7cc98a", "4d 13h"]].map(([l, v, c, r]) => `<div class="col" style="gap:5px"><div class="row" style="font-size:12px"><span class="m f1">${l}</span><span class="d">${r}</span></div><div class="bar"><i style="width:${v}%;background:${c}"></i></div></div>`).join("")}</div>` : ""}`).join("")}
+  </div></div>`),
+
+  switcher: () => part("Switcher", "Ctrl+Tab <b class=au>between every agent</b>.", `<div class="mock" style="left:387.1px;top:111.6px;zoom:1.55"><div class="card col" style="width:370px;padding:8px 0;background:var(--pop)">
+    ${[[spin, "claude", "Checkout redesign", "storefront", true], [dot("var(--blocked)"), "codex", "Fix flaky payment webhook", "storefront"], [spin, "claude", "Update the API schema", "api"], [dot("var(--done)"), "claude", "Onboarding screens", "ios-app"], [spin, "pi", "Tidy the CSS", "studio-mac"]].map(([s, l, n, w, on]) => `<div class="row mrow ${on ? "on" : ""}" style="height:40px"><div style="width:14px;display:flex;justify-content:center">${s}</div>${L(l)}<span class="f1 trunc">${n}</span><span class="d" style="font-size:12px">${w}</span></div>`).join("")}
+    <div class="row d" style="justify-content:center;gap:14px;font-size:11.5px;padding-top:8px;border-top:1px solid var(--border);margin-top:6px"><span>Tab next</span><span>Shift+Tab back</span><span>let go of Ctrl to land</span></div>
+  </div></div>`),
+
+  preview: () => part("Simulator &amp;<br>Web Preview", "iOS/Android and your web app, <b>live</b>.", `<div class="mock" style="left:513.0px;top:52.2px;zoom:1.15">${splitPanel("width:490px;height:550px", { poly: "48% 0,100% 0,100% 100%,48% 100%", line: [48, 0, 48, 100], webAt: "left:12px;bottom:12px", appAt: "right:12px;bottom:12px" })}</div>`, { ps: 64 }),
+
+  updates: () => part("Options", "Updates come to you. <b class=au>Every row is yours</b>.", `<div class="mock" style="left:425.7px;top:102.9px;zoom:1.4"><div class="card col" style="width:400px;padding:16px;gap:12px;background:var(--pop)">
+    <div class="row" style="gap:10px"><b style="font-size:16px">Over9k</b><span class="d">0.3.1</span><span class="pill" style="color:var(--fg)">Options</span><span class="d">Help</span></div>
+    <div class="col" style="padding:12px 14px;gap:6px;border-radius:9px;border:1px solid #8ab4ff66;background:#8ab4ff14">
+      <div class="row"><b class="f1" style="font-weight:600">Update available · 0.3.1</b><span style="background:#e8e9ec;color:#111;font-weight:600;padding:5px 12px;border-radius:7px;font-size:12px">Update</span></div>
+      <div class="m" style="font-size:12.5px">•  Preview: your web app or a simulator, live</div><div class="m" style="font-size:12.5px">•  Help: a page for every part</div></div>
+    ${[["Model", 1], ["Effort", 1], ["Context used", 1], ["Time since last reply", 1], ["Expired cache: clear + recap", 1]].map(([t]) => `<div class="row" style="gap:11px;font-size:13.5px"><div class="chk">${I("check", "width:10px;height:10px;color:#111")}</div>${t}</div>`).join("")}
+  </div></div>`),
+
+  yours: () => `<div class="stage"><div class="grid"></div>
+    <div style="position:absolute;left:64px;top:0;bottom:0;width:470px;display:flex;flex-direction:column;justify-content:center">
+      <div class="kick" style="line-height:1.5">${HL}</div>
+      <div class="ssj" style="font-size:86px;margin-top:22px"><div class="title" style="font-size:inherit">Over9k</div><svg viewBox="0 0 100 40" preserveAspectRatio="none"><polyline points="2,8 9,14 6,17 14,24"/><polyline points="93,4 87,11 91,13 84,21"/><polyline points="97,30 90,27 92,33 85,36"/><polyline points="40,1 44,5 41,7 46,10" style="opacity:.7"/></svg></div><div class="part" style="font-size:72px">Make it yours</div>
+      <div class="bene" style="font-size:32px;margin-top:26px">Your logo. <b>Frosted glass.</b> A <b class=au>collapsed rail</b>.</div>
+    </div>
+    <div class="mock" style="left:492.3px;top:53.8px;zoom:1.3">
+      <div class="row" style="gap:16px;align-items:flex-start">
+        <div class="card glass col" style="width:260px;height:470px">
+          <div class="row head" style="border:0;gap:8px"><div style="width:22px;height:22px;border-radius:6px;background:#ffc93a;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:12px;color:#fff">N</div><b style="letter-spacing:-.3px">northwind</b><div style="width:1px;height:14px;background:rgba(255,255,255,.2)"></div><span class="m">Herdr</span></div>
+          ${sp("storefront", "#7da6ff", "", true)}${ag(spin, "claude", "Checkout redesign", `Opus 5.5 · ${pct(42)}`)}${ag(dot("var(--blocked)"), "codex", "Payment webhook", `GPT-6.1 Terra · ${pct(71)}`)}
+          ${sp("api", "#55c27f")}${ag(spin, "claude", "Update the API schema", `Opus 5.5 · ${pct(18)}`)}
+          ${sp("ios-app", "#f0956a")}${ag(dot("var(--done)"), "claude", "Onboarding screens", `Fable 5.2 · ${pct(33)}`)}
+        </div>
+        <div class="card glass col" style="width:58px;padding:8px 0;gap:2px">
+          <div class="row" style="justify-content:center;height:26px;color:var(--dim)">${I("monitor")}</div>
+          <div class="rsq" style="background:#5b8def30;color:#7da6ff;box-shadow:0 0 0 2px #5b8def">s</div>
+          <div class="row rag" style="background:#ffffff14">${L("claude")}${spin}</div><div class="row rag">${L("codex")}${dot("var(--blocked)")}</div>
+          <div class="rsq" style="background:#3fae6a30;color:#55c27f">a</div><div class="row rag">${L("claude")}${spin}</div>
+          <div class="rsq" style="background:#e3814f30;color:#f0956a">i</div><div class="row rag">${L("claude")}${dot("var(--done)")}</div>
+        </div>
+      </div></div></div>`,
+};
+document.getElementById("root").innerHTML = scenes[location.hash.slice(1) || "hero"]();
+</script></body></html>

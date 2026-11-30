@@ -321,6 +321,7 @@ install.sh, install.ps1   install, update, uninstall (the layout, or one mod)
 VERSION, CHANGELOG.md     the version, and what's new in each release
 tools/build-mods.py       builds the mod folders below from over9k/mods
 tools/release.sh          cuts a release: VERSION, a commit and a v1.2.3 tag
+tools/pictures/           the pictures, drawn in HTML: sh tools/pictures/render.sh redraws them
 over9k/                   the layout: layouts/, mods/, keys.json (keys.macos.json), RECIPE.md, preview.png
   mods/over9k/            the sidebar (+ antigravity/)
   mods/over9k-tabs/       Herdr's tab bar, with To-do, Timeline and Preview added
