@@ -80,11 +80,19 @@ Left to right. All colours are theme names (`canvas`, `chrome`, `background`,
     "Update" badge like the usage plan's (10.5px `ansi1` on a faint `ansi1`), at the right end of
     Over9k help & options; on the rail, a 6px `ansi1` dot.
 - **Work column**, filling the rest:
-  - **Tabs**, 42px (`over9k-tabs`, a copy of Herdr's own tab bar): the space's
-    tabs as pills, each with its program's icon, status and a close ×, then a +.
-    On the right are Herdr's Files and Changes buttons, plus the two Over9k adds,
-    To-do, Timeline and Preview. Each is a 14px icon and label, the open one on
-    `selected`. Drags the window.
+  - **Tabs**, 42px and taller as they wrap (`over9k-tabs`, a copy of Herdr's
+    own tab bar): the space's tabs as pills 6px apart, each with its program's
+    icon, status and a close × (a middle click closes any tab), then a +. Tabs that don't fit go onto more
+    lines, the + after the last; the bar's measured height (divided by
+    `settings().zoom`) resizes the `tabs` block with `layout.resize`, outside
+    render, and back down to 42px as tabs close. Dragging a tab reorders it: a
+    press becomes a drag after 400ms and 12px, the tab dims to 50%, and a 2px
+    `accent` line stands in the gap where it would land, on the side of the
+    hovered tab the pointer is in (the + means last). Letting go moves it
+    there; leaving the bar cancels. Nothing follows the pointer.
+    On the right, staying on the first line, are Herdr's Files and Changes
+    buttons, plus the ones Over9k adds, To-do, Timeline and Preview. Each is a
+    14px icon and label, the open one on `selected`. Drags the window.
   - **Body**, 8px padding and gap:
     - **The active tab's panes:** cards with a 10px radius, a 1px `border` (or
       1px `accent` for the focused one) and Herdr's `pane` header, 30px, always
