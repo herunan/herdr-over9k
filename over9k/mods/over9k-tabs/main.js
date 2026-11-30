@@ -175,6 +175,9 @@ export default class Tabs extends View {
         })
         .on_mouse_move((e, cx) => this.hover(c, e.local_position.x > e.bounds.width / 2, e, cx))
         .on_mouse_up("left", (_e, cx) => this.drop(cx, true))
+        // A middle click closes the tab, asking as its × does.
+        .on_mouse_down("middle", stop)
+        .on_mouse_up("middle", (_e, cx) => { cx.stop_propagation(); this.cancel(cx); closeAsk({ tabs: [c.id] }); })
         .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); this.cancel(cx); openOverlay({ mod: "over9k-menu", kind: "popup", width: 200, height: 150, props: { tab: "tab", target: { id: c.id, space: space.id } } }); })
         .when(Boolean(program?.icon), el => el.child(program.tint ? svg(program.icon).size(14).text_color(t.muted) : image(program.icon).size(14)))
         .child(div().max_w(170).truncate().child(c.zoomed ? `${name} Z` : name))

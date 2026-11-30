@@ -82,7 +82,7 @@ Left to right. All colours are theme names (`canvas`, `chrome`, `background`,
 - **Work column**, filling the rest:
   - **Tabs**, 42px and taller as they wrap (`over9k-tabs`, a copy of Herdr's
     own tab bar): the space's tabs as pills 6px apart, each with its program's
-    icon, status and a close ×, then a +. Tabs that don't fit go onto more
+    icon, status and a close × (a middle click closes any tab), then a +. Tabs that don't fit go onto more
     lines, the + after the last; the bar's measured height (divided by
     `settings().zoom`) resizes the `tabs` block with `layout.resize`, outside
     render, and back down to 42px as tabs close. Dragging a tab reorders it: a
