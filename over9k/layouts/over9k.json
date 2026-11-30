@@ -129,11 +129,11 @@
                           "background": "background",
                           "border": {
                             "width": 1,
-                            "color": "#262626"
+                            "color": "border"
                           },
                           "focus": {
                             "width": 1,
-                            "color": "#424242"
+                            "color": "input"
                           },
                           "radius": 9,
                           "gap": 8,
@@ -161,7 +161,7 @@
                   "background": "background",
                   "border": {
                     "width": 1,
-                    "color": "#2e2e2e"
+                    "color": "border"
                   },
                   "radius": 9,
                   "children": [
@@ -251,7 +251,10 @@
     }
   ],
   "background": "canvas",
-  "theme": "over9k",
+  "theme": {
+    "light": "over9k-light",
+    "dark": "over9k"
+  },
   "font": "Geist Mono",
   "font_size": 12,
   "font_weight": 300,

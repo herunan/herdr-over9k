@@ -3,11 +3,11 @@
 // 2. Fallback: T3 Code's exact 18-color tinted monogram badge (e.g. "AI", "MP").
 import { image, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { exec, appHome } from "herdr";
+import { exec, appHome, settings } from "herdr";
 import * as fs from "fs/promises";
 
-// Exact Tailwind 400 dark colors used by T3 Code's ProjectMonogram, in the exact order.
-const MONOGRAM_COLORS = [
+// Tailwind 400 (dark) and 600 (light) palettes for crisp contrast in both appearances.
+const MONOGRAM_COLORS_DARK = [
   "#9ca3af", // gray
   "#f87171", // red
   "#fb923c", // orange
@@ -26,6 +26,27 @@ const MONOGRAM_COLORS = [
   "#e879f9", // fuchsia
   "#f472b6", // pink
   "#fb7185", // rose
+];
+
+const MONOGRAM_COLORS_LIGHT = [
+  "#4b5563", // gray
+  "#dc2626", // red
+  "#ea580c", // orange
+  "#d97706", // amber
+  "#ca8a04", // yellow
+  "#65a30d", // lime
+  "#16a34a", // green
+  "#059669", // emerald
+  "#0d9488", // teal
+  "#0891b2", // cyan
+  "#0284c7", // sky
+  "#2563eb", // blue
+  "#4f46e5", // indigo
+  "#7c3aed", // violet
+  "#9333ea", // purple
+  "#c026d3", // fuchsia
+  "#db2777", // pink
+  "#e11d48", // rose
 ];
 
 export const FAVICONS = [
@@ -98,15 +119,16 @@ export function monogramText(name) {
   return Array.from(`${a}${b}`.toUpperCase()).slice(0, 2).join("");
 }
 
-// Exact T3 Code hash -> color mapping so projects get the same color as in T3 Code.
-export function monogramColor(name) {
+// Deterministic hash -> color mapping (switches between dark 400 and light 600 palettes).
+export function monogramColor(name, isLight = settings()?.dark === false) {
+  const palette = isLight ? MONOGRAM_COLORS_LIGHT : MONOGRAM_COLORS_DARK;
   const clean = String(name ?? "").normalize("NFKC").trim().toLowerCase() || "project";
   let h = 0;
-  for (const ch of clean) h = (h * 31 + (ch.codePointAt(0) ?? 0)) % MONOGRAM_COLORS.length;
-  return MONOGRAM_COLORS[h] ?? "#60a5fa";
+  for (const ch of clean) h = (h * 31 + (ch.codePointAt(0) ?? 0)) % palette.length;
+  return palette[h] ?? (isLight ? "#2563eb" : "#60a5fa");
 }
 
-// Project icon element matching T3 Code's sidebar: favicon if available, else tinted monogram tile.
+// Project icon element: favicon if available, else tinted monogram tile.
 export function projectIcon(name, faviconPath, t, { home = false, dim = false, size = 16 } = {}) {
   const radius = Math.max(4, Math.round(size * 0.25));
   if (home || name === "~") {
@@ -116,11 +138,12 @@ export function projectIcon(name, faviconPath, t, { home = false, dim = false, s
   if (faviconPath) {
     return image(faviconPath).size(size).flex_none().rounded(radius).when(dim, (el) => el.opacity(0.75));
   }
-  const color = monogramColor(name);
+  const isLight = settings()?.dark === false;
+  const color = monogramColor(name, isLight);
   const letters = monogramText(name);
   const fontSize = letters.length > 1 ? +(size * 0.52).toFixed(1) : +(size * 0.58).toFixed(1);
   return h_flex().size(size).flex_none().rounded(radius).items_center().justify_center()
-    .bg(`${color}24`)
+    .bg(`${color}${isLight ? "1c" : "24"}`)
     .font_family("Geist Mono").text_size(fontSize).font_bold().text_color(color)
     .when(dim, (el) => el.opacity(0.75))
     .child(letters);
