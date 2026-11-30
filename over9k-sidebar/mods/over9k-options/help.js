@@ -136,6 +136,16 @@ export function helpTopics(view, t) {
   const usageRow = (name, plan, left, n) => h_flex().h(28).px(8).gap(6).items_center().text_size(12)
     .child(div().text_color(t.muted).child(name)).child(div().px(5).py(1).rounded(4).bg(t.raised).text_size(10.5).text_color(t.accent).child(plan))
     .child(div().flex_1()).child(small(left)).child(div().w(32).flex().justify_end().child(pct(n))).child(chev());
+  // The Extensions panel's tabs and an MCP server's row: its dot, name, where
+  // it's from, then its state or Authenticate.
+  const extTab = (label, n, on = false) => h_flex().h(20).px(7).gap(4).items_center().rounded(5).text_color(on ? t.foreground : t.muted).when(on, (el) => el.bg(t.raised))
+    .child(label).child(div().text_color(t.dim).child(String(n)));
+  const extRow = (name, color, source, state, auth = false) => h_flex().h(28).px(8).gap(7).items_center().text_size(12.5)
+    .child(dot(color)).child(div().text_color(t.foreground).child(name))
+    .child(div().px(5).py(1).rounded(4).border_1().border_color(t.border).text_size(10).text_color(t.muted).child(source))
+    .child(div().flex_1())
+    .when(!auth, (el) => el.child(small(state)))
+    .when(auth, (el) => el.child(h_flex().h(20).px(6).flex_none().rounded(5).items_center().border(1).border_color(t.accent).text_size(11).text_color(t.accent).child(state)));
 
   // Folded to its rail: a computer's icon, spaces as lettered squares, agents as icons.
   const railSpace = (letter, color, { on = false, dot: d = null, tree = false } = {}) => h_flex().h(30).flex_none().justify_center().items_center()
@@ -300,6 +310,18 @@ export function helpTopics(view, t) {
           line(key("Click"), "Read the whole prompt and the reply"),
           line(small("↓ 12k"), "Tokens it wrote, as the CLI counts them"),
           line(small("context"), "What it holds now (header)"),
+        ]),
+      topic("Extensions",
+        frame(
+          h_flex().h(28).px(8).gap(2).items_center().text_size(11.5).child(extTab("Skills", 12)).child(extTab("Plugins", 3)).child(extTab("MCP", 3, true)),
+          extRow("Gmail", t.ansi2, "claude.ai", "Connected"),
+          extRow("Sunsama", t.ansi3, "claude.ai", "Authenticate", true),
+          extRow("groceries", t.ansi1, "user", "Failed to connect")), [
+          note("Your agent's skills, plugins and MCP servers. With Claude Code and Codex both here, the header picks one"),
+          line(key("Click"), "Read a skill, or open a plugin or server for its buttons"),
+          line(button("Install"), "Plugins from the marketplaces, most installed first. Type to search them"),
+          line(dot(t.ansi3), "Needs signing in: Authenticate opens a terminal tab that does it"),
+          note("Restart running agents, or run /reload-plugins in them, to pick up a plugin you changed"),
         ]),
       topic("Usage",
         frame(usageRow("Claude", "Max", "2d 11h", 81), usageRow("Codex", "Plus", "12d 19h", 52), usageRow("Gemini", "Pro", "42m", 9)), [

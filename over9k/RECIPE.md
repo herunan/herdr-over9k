@@ -6,7 +6,8 @@ computer in one sidebar, with each agent's status, model, context and where its
 work is going; an iOS/Android simulator and web preview of what they're building, live
 beside them;
 a Timeline of what happened, prompt by prompt; agentic to-dos that fill
-themselves in as you talk; expired chats
+themselves in as you talk; your agents' skills, plugins and MCP servers, to
+browse, install and sign in to; expired chats
 cleared to a token-saving recap in one click; past sessions resumed and local
 models started from one menu; and your logo, a translucent window and a
 collapsed rail to make it yours (and an option for Superwhisper's voice
@@ -14,7 +15,8 @@ prompt by default).
 
 ![Over9k](preview.png)
 
-Its seven parts, each also shared on its own:
+Its eight parts, each also shared on its own (Extensions, `over9k-extensions`:
+skills, plugins and MCP servers, has no picture yet):
 
 | | |
 |---|---|
@@ -82,8 +84,8 @@ Left to right. All colours are theme names (`canvas`, `chrome`, `background`,
 - **Work column**, filling the rest:
   - **Tabs**, 42px (`over9k-tabs`, a copy of Herdr's own tab bar): the space's
     tabs as pills, each with its program's icon, status and a close ×, then a +.
-    On the right are Herdr's Files and Changes buttons, plus the two Over9k adds,
-    To-do, Timeline and Preview. Each is a 14px icon and label, the open one on
+    On the right are Herdr's Files and Changes buttons, plus the ones Over9k adds,
+    To-do, Timeline, Extensions and Preview. Each is a 14px icon and label, the open one on
     `selected`. Drags the window.
   - **Body**, 8px padding and gap:
     - **The active tab's panes:** cards with a 10px radius, a 1px `border` (or
@@ -91,7 +93,8 @@ Left to right. All colours are theme names (`canvas`, `chrome`, `background`,
       shown.
     - **The side panel**, 368px (280 to 900), hidden until a panel button opens
       it. It's a stack of Files, Changes, To-do (`over9k-todos`), Timeline
-      (`over9k-prompts`) and Preview (`over9k-preview`, props `{view: "side"}`).
+      (`over9k-prompts`), Extensions (`over9k-extensions`) and Preview
+      (`over9k-preview`, props `{view: "side"}`).
     - **The panes' place is a stack too** (`work-main`): the tab's panes
       (`main`) or the Preview in full (`preview-full`, `over9k-preview` with
       props `{view: "full"}`).
@@ -153,6 +156,15 @@ Left to right. All colours are theme names (`canvas`, `chrome`, `background`,
   16:02 · 4m · ↓ 9.1k tokens · 3 files · 6 commands", then the reply's first
   sentence in `muted`.
 
+**Extensions panel:**
+- A 42px header: "Extensions", a small **Claude Code | Codex** switch when both
+  are installed, and a refresh button.
+- Three text tabs with counts (**Skills**, **Plugins**, **MCP**) and a search field.
+- Skills: name, where it's from (a badge), the description on two lines.
+  Plugins: Installed (name, marketplace, version, "disabled"), then Browse (the
+  catalog, most installed first, with Install), then the marketplaces. MCP: a
+  status dot (`ansi2`, `ansi3`, `ansi1`, `dim`), name, source badge, state, and
+  the URL or command under it; Authenticate on the ones that need signing in.
 ## How it behaves
 
 - **Agent status** (sidebar, tabs, Timeline):
@@ -250,6 +262,17 @@ Left to right. All colours are theme names (`canvas`, `chrome`, `background`,
   - Click a card to read the whole prompt and the reply, rendered as Markdown.
   - While the agent works, its time and ↓ tokens are read from the CLI's own
     screen every 2s, so they match the CLI exactly.
+- **Extensions:**
+  - Every list comes from `over9k-extensions/extensions.py`, one call per tab
+    (skills, plugins, mcp), when the panel first shows, when the folder you're
+    in changes, after an action and on refresh; never on a timer, since listing
+    MCP servers starts each one.
+  - Click a skill to read its SKILL.md as Markdown (Esc goes back, Open folder).
+    Click a plugin or server to open it for its buttons. Uninstall and Remove ask
+    once more. Install, Update and the rest run through the script's `do`; a
+    failure shows its last lines in red under the row.
+  - Authenticate opens a "Sign in: …" terminal tab running the script's `run`,
+    since signing in needs a person.
 - **Usage:** click a row to show every limit as a 3px bar, with its reset time.
   Click a limit to make it that row's headline and list it first; click it again
   for the fullest (`over9k.usageHeadline`, by service; a limit that's gone falls back).
@@ -292,13 +315,14 @@ Left to right. All colours are theme names (`canvas`, `chrome`, `background`,
     (workspace-status).
   - `work-body` row: `main` (`tab: active`, with a pane header from `pane`)
     and `panel`, a column holding the `panel-body` stack: files, changes,
-    todos, prompts.
+    todos, prompts, extensions, preview.
 - **Mods**, all `"place": "none"`:
   - `over9k`: the sidebar. It also writes shared state the others read:
     `over9k.recentAgents`, `projects.pinned`, `projects.listed`.
   - `over9k-usage`, `over9k-footer`, `over9k-tabs`.
-  - `over9k-todos` (with `todo.sh`, `todo-cross.py`, `todo-hook.sh`) and
-    `over9k-prompts` (with `prompts.py`).
+  - `over9k-todos` (with `todo.sh`, `todo-cross.py`, `todo-hook.sh`),
+    `over9k-prompts` (with `prompts.py`) and `over9k-extensions` (with
+    `extensions.py`).
   - Overlays: `over9k-menu`, `over9k-new-menu` (with `resume.sh`),
     `over9k-switcher`, `over9k-search`, `over9k-close`, `over9k-rename`,
     `over9k-handoff`, `over9k-server-stop`, `over9k-panel`.
@@ -328,8 +352,10 @@ Left to right. All colours are theme names (`canvas`, `chrome`, `background`,
 - **Programs:**
   - `sh` runs the scripts. `git` reads status and fetches every 5 minutes.
   - `gh` (GitHub) or `glab` (GitLab) counts open PRs or MRs, if installed. `jq` is used by the scripts.
-  - Python 3 runs the Timeline reader and the TODO.md sync. `ps`, `curl` (local
-    model servers) and `kill` are used too.
+  - Python 3 runs the Timeline reader, the Extensions script and the TODO.md
+    sync. `ps`, `curl` (local
+    model servers) and `kill` are used too. The Extensions script runs `claude`
+    and `codex`.
 - **Outside Herdr**, turned on from Options:
   - The `todo` command: a wrapper in `~/.local/bin` for `over9k-todos/todo.sh`.
     It keeps lists in `~/.local/share/over9k/todos/<slug>.md`.
@@ -404,10 +430,10 @@ Left to right. All colours are theme names (`canvas`, `chrome`, `background`,
 
 - `layout.switch {"name": "over9k"}` shows:
   - the sidebar: brand, spaces, usage, footer
-  - the tab bar with Files, Changes, To-do, Timeline and Preview
+  - the tab bar with Files, Changes, To-do, Timeline, Extensions and Preview
   - pane cards
   - the status bar
-- `herdr-app status` shows no errors, and `herdr-app check` passes for all 18
+- `herdr-app status` shows no errors, and `herdr-app check` passes for all 19
   `mods/over9k*` folders.
 - With a Claude Code agent running in a project, its row shows a spinner while
   it works. Its details show the model, effort and context %, the same as
@@ -432,7 +458,7 @@ Left to right. All colours are theme names (`canvas`, `chrome`, `background`,
 - With Claude billed by use here and a subscription on a connected computer,
   Usage shows both: the cost row, and the subscription's limits with that
   computer's name.
-- Help shows the To-do, Timeline and Usage pages under Panels; Your web app, iOS
+- Help shows the To-do, Timeline, Extensions and Usage pages under Panels; Your web app, iOS
   simulator and Beside or in full under Preview; Your logo and Translucent under
   Make it yours; Collapsed mode under Spaces; Voice and Find and switch under
   Extras. Its pictures use icons from `over9k-options/icons`, so they draw even

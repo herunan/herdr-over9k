@@ -90,6 +90,15 @@ on it, when it finished, the files it changed, the commands it ran and what it
 replied, with the tokens it wrote. While the agent works, the time and tokens
 tick live, matching the CLI, and the header shows how full its context is.
 
+### [Extensions](over9k-extensions): skills, plugins and MCP servers
+
+Everything your agent can do beyond chatting, in one panel, for Claude Code or
+Codex. Read any skill without leaving Herdr. Browse the marketplaces' plugins,
+most installed first, search them as you type, and install one in a click; turn
+the ones you have off, update or uninstall them. See which MCP servers are
+connected, and the one that needs you gets an **Authenticate** button that signs
+in from a terminal tab. Add a server by pasting its URL or command.
+
 ### [Usage](over9k-usage): your limits before you hit them
 
 ![Over9k Usage](over9k-usage/preview.png)
@@ -159,8 +168,8 @@ since Cmd+Tab belongs to macOS's own app switcher.
 
 ### All together
 
-The Over9k layout puts all seven in one window, with To-do, Timeline and Preview
-added to Herdr's own tab bar. Over9k help & options, at the bottom of the
+The Over9k layout puts all eight in one window, with To-do, Timeline, Extensions
+and Preview added to Herdr's own tab bar. Over9k help & options, at the bottom of the
 sidebar, decides what every row shows, which panels appear and what's set up
 for your agents, and its illustrated Help walks through every part, the simulator & web
 preview and collapsed mode included.
@@ -175,7 +184,7 @@ the new version and what's in it, then click Update: no restart, and your
 settings stay. Every release is in the [changelog](CHANGELOG.md).
 
 **You decide what you see.** Choose what space, agent and subagent rows show, in
-one line or two. Turn To-do, Timeline and each Usage service on or off, set your
+one line or two. Turn To-do, Timeline, Extensions and each Usage service on or off, set your
 folders, and pin the agent you start most. If you like Over9k, **Star on GitHub**
 is right there in Help & options too.
 
@@ -198,13 +207,13 @@ a newer copy. Either way your settings and lists stay.
 
 **Just the parts you want.** Each mod above also works on its own in your own
 layout: `sh install.sh over9k-todo` (on Windows, `install.ps1 -Mod over9k-todo`),
-and likewise `over9k-sidebar`, `over9k-launcher`, `over9k-timeline`,
+and likewise `over9k-sidebar`, `over9k-launcher`, `over9k-timeline`, `over9k-extensions`,
 `over9k-usage`, `over9k-preview` and `over9k-switcher`. A mod docks itself the first time Herdr
-sees it. The layout already includes all seven, so install one or the other, not
+sees it. The layout already includes all eight, so install one or the other, not
 both.
 
 **What it needs.** Herdr 0.1.12 or newer. git, jq and Python 3 power the git
-badges, Claude Code agents' details, the to-do hook and the Timeline; without one, Over9k leaves
+badges, Claude Code agents' details, the to-do hook, the Timeline and Extensions; without one, Over9k leaves
 out what needs it, and the installer says what's missing. Claude Code gets the
 most out of it; Codex, Pi and Antigravity agents are listed too. Over9k is
 developed on Linux. On macOS, install the tools with `brew install jq python
@@ -324,9 +333,10 @@ tools/release.sh          cuts a release: VERSION, a commit and a v1.2.3 tag
 tools/pictures/           the pictures, drawn in HTML: sh tools/pictures/render.sh redraws them
 over9k/                   the layout: layouts/, mods/, keys.json (keys.macos.json), RECIPE.md, preview.png
   mods/over9k/            the sidebar (+ antigravity/)
-  mods/over9k-tabs/       Herdr's tab bar, with To-do, Timeline and Preview added
+  mods/over9k-tabs/       Herdr's tab bar, with To-do, Timeline, Extensions and Preview added
   mods/over9k-todos/      the To-do panel, todo.sh (the `todo` command), its hook
   mods/over9k-prompts/    the Timeline panel
+  mods/over9k-extensions/ the Extensions panel, extensions.py (the only part that runs the agents' CLIs)
   mods/over9k-preview/    Simulator & Web Preview: iOS/Android or a web page, live (+ over9k-preview-screen/, its frames)
   mods/over9k-usage/      the usage rows
   mods/over9k-options/    Help & Options, setup.sh (what the switches set up)
@@ -340,8 +350,8 @@ over9k/                   the layout: layouts/, mods/, keys.json (keys.macos.jso
   mods/over9k-rename/     rename dialogs
   mods/over9k-server-stop/  stop a local model's server
   mods/over9k-panel/      the header over a subagent shown in the side panel
-over9k-sidebar/ … over9k-switcher/   the seven mods on their own, each with
-                          mods/, RECIPE.md, preview.png (and keys.json)
+over9k-sidebar/ … over9k-switcher/   the eight mods on their own, each with
+                          mods/, RECIPE.md (and preview.png, keys.json)
 ```
 
 ## Licence

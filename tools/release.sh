@@ -1,5 +1,7 @@
 #!/bin/sh
 # Cuts a release of Over9k: tools/release.sh 0.2.0
+# Only for changes installs use (mods, layout, installers): pictures, the README
+# and tools/pictures ride along with the next one.
 # Run it on main with everything committed, after writing what's new under a
 # "## 0.2.0" heading in CHANGELOG.md (rename "## Unreleased" to it) (Over9k help & options shows those entries
 # with its Update button). It writes VERSION, commits it as "Release 0.2.0" and

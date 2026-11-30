@@ -172,6 +172,13 @@
                       }
                     },
                     {
+                      "id": "extensions",
+                      "type": "block",
+                      "content": {
+                        "mod": "over9k-extensions"
+                      }
+                    },
+                    {
                       "id": "preview",
                       "type": "block",
                       "content": {

@@ -135,6 +135,9 @@ export default class Tabs extends View {
     if (!todosOn && panel && !panel.hidden && body?.active === "todos") run("layout.hide", { id: "panel" });
     const timelineOn = (shared("sidebar.options") ?? {}).timeline !== false;
     if (!timelineOn && panel && !panel.hidden && body?.active === "prompts") run("layout.hide", { id: "panel" });
+    // Options › Extensions off: likewise for the Extensions panel.
+    const extensionsOn = (shared("sidebar.options") ?? {}).extensions !== false;
+    if (!extensionsOn && panel && !panel.hidden && body?.active === "extensions") run("layout.hide", { id: "panel" });
     // The Timeline opens only from its button: anything else that turns the panel
     // to it (as happened when switching agents) is undone, back to what showed.
     const showing = panel && !panel.hidden ? body?.active ?? null : null;
@@ -190,6 +193,8 @@ export default class Tabs extends View {
       .when(todosOn, el => el.child(panelButton("todos", "To-do", "mods/workspace-chrome/circle-check.svg")))
       // Your prompts in the agent you're in, as a timeline (over9k-prompts).
       .when(timelineOn, el => el.child(panelButton("prompts", "Timeline", "mods/over9k-prompts/timeline.svg")))
+      // An agent's skills, plugins and MCP servers (over9k-extensions).
+      .when(extensionsOn && Boolean(find(body, "extensions")), el => el.child(panelButton("extensions", "Extensions", "mods/over9k-extensions/extensions.svg")))
       // What you're building, live: a web page or a simulator (over9k-preview).
       .when(previewOn && Boolean(find(body, "preview")), el => el.child(previewButton()))
       .when(w?.buttons, el => el.child(button("minimize", w.platform === "windows" ? svg("mods/over9k-tabs/win-min.svg").size(16) : "−", () => run("window.minimize")))

@@ -2,53 +2,22 @@
 
 What's new in each release of Over9k, newest first. Over9k help & options shows
 the entries of the releases you don't have yet, next to its Update button, so
-each one is a single line that reads on its own.
+each one is a single line that reads on its own. Pictures, the README and
+tools/pictures don't need a release: installs don't use them, so they go out
+with the next real one.
+
+## 0.4.0
+
+- Extensions: your agents' skills, plugins and MCP servers in the right panel; read skills, install plugins, sign in to servers
 
 ## 0.3.11
 
-- Pictures: To-do's Log and Sync with their icons; the phone fills its side of the Preview
-
-## 0.3.10
-
-- Pictures: a bigger phone in the layout's Preview
-
-## 0.3.9
-
-- Pictures: the simulator side of Preview says iOS / Android
-
-## 0.3.8
-
-- Pictures: only the Over9k title is a gradient; everything else solid blue or gold
-
-## 0.3.7
-
-- Pictures: one palette, the title's cyan, white and gold, on deep navy
-
-## 0.3.6
-
-- Pictures: the Over9k title in Super Saiyan blue and gold
-
-## 0.3.5
-
-- Pictures: a cleaner Over9k title, white-hot to pale gold
-
-## 0.3.4
+0.3.1 to 0.3.11 were mostly new pictures, flattened into this one entry.
 
 - Preview is called Simulator & Web Preview now: an iOS/Android simulator or your web app, live
-- Pictures: a supercharged gold title, the whole window with To-do, a local model and the voice option, and newer models
-
-## 0.3.3
-
-- The layout's picture: the whole window at work again, with the web app and the iOS simulator side by side in Preview
-
-## 0.3.2
-
-- New pictures for the layout and every part, made for the gallery
+- Maximise your agentic productivity and visibility: Over9k's headline, now in Help & options and the installer
 - Help: Voice is just an option, Superwhisper's voice prompt by default
-
-## 0.3.1
-
-- Maximise your agentic productivity and visibility: Over9k's headline, now in Help & options, the installer and every picture
+- Pictures: new ones for the layout and every part, made for the gallery, with the Over9k title in blue and gold
 
 ## 0.3.0
 

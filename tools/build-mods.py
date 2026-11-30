@@ -42,6 +42,10 @@ SHARES = {
         "place": {"over9k-prompts": {"place": "right", "size": 368}},
         "extra": {"over9k-prompts": [("over9k", "claude-info.py")]},
     },
+    "over9k-extensions": {
+        "mods": ["over9k-extensions"],
+        "place": {"over9k-extensions": {"place": "right", "size": 368}},
+    },
     "over9k-usage": {
         "mods": ["over9k-usage"],
         "place": {"over9k-usage": {"place": "bottom", "size": 30}},

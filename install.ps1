@@ -4,7 +4,8 @@
 #   powershell -ExecutionPolicy Bypass -File install.ps1 -Uninstall    remove it again
 #   ... install.ps1 -Mod over9k-todo   only one Over9k mod, for your own layout:
 #                  over9k-sidebar, over9k-launcher, over9k-todo, over9k-timeline,
-#                  over9k-usage, over9k-preview or over9k-switcher (add -Uninstall to remove it)
+#                  over9k-extensions, over9k-usage, over9k-preview or over9k-switcher
+#                  (add -Uninstall to remove it)
 #
 # Options:
 #   -HerdrHome <dir>  Herdr's home (default: what `herdr-app --help` says, else
