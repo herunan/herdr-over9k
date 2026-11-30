@@ -69,7 +69,10 @@ export default class Tabs extends View {
         } catch {} finally { this.asking = false; }
       });
     });
-    this.pressed = null;
+    // A tab being dragged to a new place: { id, x, y, at, active, target }.
+    // It is a press until it has lasted and moved (reach), so a click that
+    // slips still selects; target is the tab the line shows beside, and which side.
+    this.drag = null;
     this.shown = undefined; // the panel last seen showing (its id, null when closed), set on first render
     this.timelineAt = 0; // when the Timeline button was last clicked to open it
   }
@@ -81,6 +84,58 @@ export default class Tabs extends View {
     if (!agent?.address || !alone) return run("tab.rename", { id: c.id });
     openOverlay({ mod: "over9k-rename", kind: "dialog", width: 380, height: 200,
       props: { pane: term?.pane, terminal: agent.address, tab: c.id, alone, value: (!/^(\d+|tb?[0-9a-z]+)$/.test(c.name) && c.name !== agent.program?.name ? c.name : "") || agentTask(agent, term?.cwd), title: `Rename ${agent.program?.name ?? "agent"} session` } });
+  }
+
+  // A press turns into a drag after 400ms and 12px (positions come scaled by zoom).
+  reach(e) {
+    const d = this.drag;
+    if (d.active || Date.now() - d.at < 400 || Math.hypot(e.position.x - d.x, e.position.y - d.y) / (settings().zoom || 1) < 12) return false;
+    return d.active = true;
+  }
+
+  // Over a tab (the + passes the last one, after): the line goes on the half the pointer is in.
+  hover(c, after, e, cx) {
+    const d = this.drag;
+    if (!d) return;
+    const began = this.reach(e);
+    if (!d.active) return;
+    if (!began && d.target?.id === c.id && d.target.after === after) return;
+    d.target = { id: c.id, after };
+    cx.notify();
+  }
+
+  // Where a drag would land among its space's tabs, one-based as tab.move counts,
+  // or null when that's where the tab already is.
+  landing(tabs) {
+    const d = this.drag, from = tabs.findIndex(x => x.id === d?.id), at = tabs.findIndex(x => x.id === d?.target?.id);
+    if (!d?.active || from < 0 || at < 0) return null;
+    const slot = at + (d.target.after ? 1 : 0);
+    return slot === from || slot === from + 1 ? null : slot > from ? slot : slot + 1;
+  }
+
+  // The release: a drag moves its tab to the line, a press let go on a tab selects it.
+  drop(cx, onTab) {
+    const d = this.drag;
+    if (!d) return;
+    const tabs = spaces().find(p => p.active)?.tabs ?? [], index = this.landing(tabs);
+    this.drag = null;
+    if (index !== null) run("tab.move", { id: d.id, index });
+    else if (!d.active && onTab && tabs.some(x => x.id === d.id)) run("tab.select", { id: d.id });
+    cx.notify();
+  }
+
+  cancel(cx) {
+    if (!this.drag) return;
+    this.drag = null;
+    cx.notify();
+  }
+
+  // Tabs wrap, and only the layout can make the bar taller: one line of tabs is
+  // 29 of its 42px. Called with the tabs' measured height (scaled by zoom), never in render.
+  fit(size) {
+    const px = Math.max(42, Math.round(size.height / (settings().zoom || 1)) + 13);
+    const block = find(layout(), "tabs");
+    if (block && block.size?.px !== px) run("layout.resize", { id: "tabs", px });
   }
 
   render() {
@@ -98,7 +153,8 @@ export default class Tabs extends View {
     // shares them), else "New CLI". An agent that hasn't reported yet counts
     // already. A plain terminal's icon stays the terminal's whatever it runs.
     const ps = panes(), ag = agents(), last = shared("terminals.last") ?? {};
-    const item = (c, i) => {
+    const landing = this.landing(shown);
+    const item = (c) => {
       const term = ps.find(p => p.tab === c.id && p.terminal);
       const agent = ag.find(a => a.tab === c.id) ?? (term?.program?.agent ? term : null);
       const program = agent?.program ?? { icon: "icons/shell.svg", tint: true };
@@ -107,21 +163,29 @@ export default class Tabs extends View {
       // The + menu names an agent's tab after it ("Codex"): that's no name either.
       const auto = /^(\d+|tb?[0-9a-z]+)$/.test(c.name) || (Boolean(agent) && c.name === agent.program?.name);
       const name = !auto ? c.name : agent ? task || agent.program?.name || "Agent" : last[term?.terminal] || "New CLI";
-      return h_flex().id(`tab-${c.id}`).h(29).px(10).gap(7).rounded(7).items_center().flex_none().text_size(12.8)
+      return h_flex().id(`tab-${c.id}`).relative().h(29).px(10).gap(7).rounded(7).items_center().flex_none().text_size(12.8)
         .border(1).border_color(c.active ? t.border : t.chrome).bg(c.active ? t.raised : t.chrome).text_color(c.active ? t.foreground : t.muted)
         .hover(s => s.bg(t.hover))
-        .on_mouse_down("left", (e, cx) => { cx.stop_propagation(); this.pressed = i; if (e.click_count === 2) this.rename(c, agent, term); })
-        .on_mouse_up("left", () => {
-          const from = this.pressed; this.pressed = null;
-          if (from !== null && from !== i) run("tab.move", { id: shown[from].id, index: space.tabs.findIndex(x => x.id === c.id) + 1 });
-          else run("tab.select", { id: c.id });
+        // Dragged: dimmed where it is, as the sidebar's rows are; nothing follows the pointer.
+        .when(Boolean(this.drag?.active) && this.drag.id === c.id, el => el.opacity(0.5))
+        .on_mouse_down("left", (e, cx) => {
+          cx.stop_propagation();
+          if (e.click_count === 2) { this.drag = null; return this.rename(c, agent, term); }
+          this.drag = { id: c.id, x: e.position.x, y: e.position.y, at: Date.now(), active: false, target: null };
         })
-        .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); openOverlay({ mod: "over9k-menu", kind: "popup", width: 200, height: 150, props: { tab: "tab", target: { id: c.id, space: space.id } } }); })
+        .on_mouse_move((e, cx) => this.hover(c, e.local_position.x > e.bounds.width / 2, e, cx))
+        .on_mouse_up("left", (_e, cx) => this.drop(cx, true))
+        .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); this.cancel(cx); openOverlay({ mod: "over9k-menu", kind: "popup", width: 200, height: 150, props: { tab: "tab", target: { id: c.id, space: space.id } } }); })
         .when(Boolean(program?.icon), el => el.child(program.tint ? svg(program.icon).size(14).text_color(t.muted) : image(program.icon).size(14)))
         .child(div().max_w(170).truncate().child(c.zoomed ? `${name} Z` : name))
         .when(c.status === "working", el => el.child(svg("mods/workspace-chrome/spinner.svg").size(12).flex_none().text_color(t.working).spin(900)))
         .when(c.status === "blocked" || c.status === "done", el => el.child(div().size(6).rounded(3).bg(t[c.status])))
-        .when(c.active, el => el.child(div().id(`close-${c.id}`).text_color(t.dim).on_mouse_down("left", stop).on_click((_e, cx) => { cx.stop_propagation(); closeAsk({ tabs: [c.id] }); }).child(svg("mods/pane/close.svg").size(12))));
+        .when(c.active, el => el.child(div().id(`close-${c.id}`).text_color(t.dim).on_mouse_down("left", stop).on_click((_e, cx) => { cx.stop_propagation(); this.drag = null; closeAsk({ tabs: [c.id] }); }).child(svg("mods/pane/close.svg").size(12))))
+        // Where it would land: a line in the middle of the 6px gap on that side.
+        .when(landing !== null && this.drag.target.id === c.id, el => el.child(
+          div().absolute().top(0).bottom(0).w(2).bg(t.accent)
+            .when(this.drag.target.after, line => line.right(-5))
+            .when(!this.drag.target.after, line => line.left(-5))));
     };
     const root = layout(), sidebar = find(root, "sidebar"), w = window();
     // Old saved rails and a dragged-narrow sidebar can be smaller than the window buttons.
@@ -179,21 +243,39 @@ export default class Tabs extends View {
           }
         }).child(svg(icon).size(14)).child(label);
     };
-    return h_flex().size_full().min_w(0).px(10).pl(lightsPadding).gap(3).items_center().bg(t.chrome).border_b(1).border_color(t.border)
-      .on_mouse_up("left", () => { this.pressed = null; })
+    // The tabs wrap onto more lines with the + after the last, and the bar grows
+    // with them (fit); the buttons on the right stay on the first line.
+    const end = shown.at(-1);
+    return h_flex().id("tabs-root").size_full().min_w(0).px(10).pl(lightsPadding).pt(6).gap(6).items_start().bg(t.chrome).border_b(1).border_color(t.border)
+      // Let go between tabs: the drag still lands at its line.
+      .on_mouse_up("left", (_e, cx) => this.drop(cx, false))
+      // A drag that leaves the bar, or whose button is no longer held (let go
+      // outside the window), is off.
+      .on_window_mouse_move((e, cx) => {
+        if (!this.drag) return;
+        const p = e.local_position, b = e.bounds;
+        if (e.pressed_button !== "left" || !p || !b || p.x < 0 || p.y < 0 || p.x > b.width || p.y > b.height) return this.cancel(cx);
+        if (this.reach(e)) cx.notify();
+      })
       .on_scroll_wheel(e => { if (Math.abs(e.delta.y) >= 1) run(e.delta.y > 0 ? "tab.prev" : "tab.next"); })
-      .child(h_flex().id("tab-scroll").flex_1().min_w(0).h_full().items_center().gap(3).overflow_x_scrollbar().children(shown.map(item)))
-      .child(button("tab-new", "+", () => openOverlay({ mod: "new-menu", kind: "popup", width: 250, height: 512 })))
-      .when(enabled.includes("files"), el => el.child(panelButton("files", "Files", "mods/files/file.svg")))
-      .when(enabled.includes("changes"), el => el.child(panelButton("changes", "Changes", "mods/changes/changes.svg")))
-      // To-dos per project, shared with agents (over9k-todos).
-      .when(todosOn, el => el.child(panelButton("todos", "To-do", "mods/workspace-chrome/circle-check.svg")))
-      // Your prompts in the agent you're in, as a timeline (over9k-prompts).
-      .when(timelineOn, el => el.child(panelButton("prompts", "Timeline", "mods/over9k-prompts/timeline.svg")))
-      // What you're building, live: a web page or a simulator (over9k-preview).
-      .when(previewOn && Boolean(find(body, "preview")), el => el.child(previewButton()))
-      .when(w?.buttons, el => el.child(button("minimize", w.platform === "windows" ? svg("mods/over9k-tabs/win-min.svg").size(16) : "−", () => run("window.minimize")))
-        .child(button("maximize", w.platform === "windows" ? svg(`mods/over9k-tabs/${w.maximized ? "win-restore" : "win-max"}.svg`).size(16) : "□", () => run("window.maximize")))
-        .child(button("close-window", w.platform === "windows" ? svg("mods/over9k-tabs/win-close.svg").size(16) : svg("mods/pane/close.svg").size(13), () => run("window.close"))));
+      .child(h_flex().id("tab-wrap").flex_1().min_w(0).flex_wrap().items_center().gap(6)
+        .on_size_change(size => this.fit(size))
+        .children(shown.map(item))
+        // Dropped on the +, a tab goes last.
+        .child(button("tab-new", "+", () => { this.drag = null; openOverlay({ mod: "new-menu", kind: "popup", width: 250, height: 512 }); })
+          .on_mouse_move((e, cx) => { if (end) this.hover(end, true, e, cx); })
+          .on_mouse_up("left", (_e, cx) => this.drop(cx, false))))
+      .child(h_flex().flex_none().h(29).gap(3).items_center()
+        .when(enabled.includes("files"), el => el.child(panelButton("files", "Files", "mods/files/file.svg")))
+        .when(enabled.includes("changes"), el => el.child(panelButton("changes", "Changes", "mods/changes/changes.svg")))
+        // To-dos per project, shared with agents (over9k-todos).
+        .when(todosOn, el => el.child(panelButton("todos", "To-do", "mods/workspace-chrome/circle-check.svg")))
+        // Your prompts in the agent you're in, as a timeline (over9k-prompts).
+        .when(timelineOn, el => el.child(panelButton("prompts", "Timeline", "mods/over9k-prompts/timeline.svg")))
+        // What you're building, live: a web page or a simulator (over9k-preview).
+        .when(previewOn && Boolean(find(body, "preview")), el => el.child(previewButton()))
+        .when(w?.buttons, el => el.child(button("minimize", w.platform === "windows" ? svg("mods/over9k-tabs/win-min.svg").size(16) : "−", () => run("window.minimize")))
+          .child(button("maximize", w.platform === "windows" ? svg(`mods/over9k-tabs/${w.maximized ? "win-restore" : "win-max"}.svg`).size(16) : "□", () => run("window.maximize")))
+          .child(button("close-window", w.platform === "windows" ? svg("mods/over9k-tabs/win-close.svg").size(16) : svg("mods/pane/close.svg").size(13), () => run("window.close")))));
   }
 }
