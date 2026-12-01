@@ -1714,7 +1714,7 @@ export default class Spaces extends View {
       let changed = false;
       for (const p of shells) {
         const r = await hc(["read", p.terminal, "--lines", "200"]).catch(() => null);
-        const lines = (r?.stdout ?? "").split("\n").map((l) => /^\s*\u276f\s+(\S.*?)\s*$/.exec(l)?.[1]).filter(Boolean);
+        const lines = (r?.stdout ?? "").split("\n").map((l) => this.promptCommand(l)).filter(Boolean);
         const last = lines[lines.length - 1];
         if (last && last !== this.lastCmd[p.terminal]) { this.lastCmd[p.terminal] = last; changed = true; }
       }
@@ -1734,13 +1734,28 @@ export default class Spaces extends View {
     return mine.length > 0 && mine.every((p) => this.sel.has(`p:${p.pane}`));
   }
 
+  // The command typed at a prompt line, if it is one: Pure's "❯ cmd" on a line of its own;
+  // "D:\repo main ❯ cmd   23:22:21", a prompt on one line with the time on the right
+  // (Starship, Oh My Posh); PowerShell's own "PS D:\repo> cmd".
+  promptCommand(line) {
+    const pure = /^\s*\u276f\s+(\S.*?)\s*$/.exec(line)?.[1];
+    if (pure) return pure;
+    const typed = /\s\u276f {1,2}(\S.*?)\s*$/.exec(line)?.[1] ?? /^PS [^>]*> (\S.*?)\s*$/.exec(line)?.[1];
+    // Three spaces or more before the end: the prompt's right side, not the command.
+    return typed?.split(/\s{3,}/)[0];
+  }
+
   // The command a shell's title names, if any: Pure's "folder: cmd - prog" while
-  // it runs; "folder - fish" names none; any other title is taken as the command.
+  // it runs; "folder - fish", the shell's own path or "user@host:~/folder" names
+  // none; any other title is taken as the command.
   titleCommand(title, shell) {
     title = (title ?? "").trim();
     const running = /^[^:]*: (.+) [-\u2014\u2013] \S+$/.exec(title);
     if (running) return running[1].trim();
     if (!title || title === shell || title.endsWith(` ${shell}`)) return null;
+    // Windows titles a console with the program's path: "C:\Program Files\PowerShell\7\pwsh.exe".
+    const program = (path) => path.split(/[\\/]/).pop().replace(/\.exe$/i, "").toLowerCase();
+    if (shell && /[\\/]/.test(title) && program(title) === program(shell)) return null;
     // "user@host:~/folder", as many shells title themselves (another computer's): names nothing.
     if (/^[^@\s]+@[^:\s]+:\S*$/.test(title)) return null;
     return title;
