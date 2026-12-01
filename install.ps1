@@ -237,6 +237,8 @@ if ($isLayout -and $claudeHere -and -not $NoClaude -and $sh -and (Ask "Set up Cl
     Setup @("todo", "on", $modsArg) | Out-Null
     Say "  Claude Code: to-do rule and todo command set up; its hook needs jq"
   }
+  $bin = Join-Path $env:USERPROFILE ".local\bin"
+  if (-not (($env:Path -split ';' | ForEach-Object { $_.TrimEnd('\') }) -contains $bin)) { Say "  Note: add $bin to your PATH so agents can run ``todo``." }
 }
 
 Say ""
