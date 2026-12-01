@@ -618,8 +618,7 @@ export default class Extensions extends View {
       if (this.browse && agent !== "claude") kids.push(dim(`Browse ${LABEL[agent]}'s skills with /skills in ${LABEL[agent]}.`));
       if (this.browse && agent === "claude") {
         const found = catalog.filter((s) => matches(q, s.name, s.description, s.plugin, s.pluginDescription));
-        kids.push(heading("Skills available", catalog.length));
-        kids.push(sub("Available as part of plugins."));
+        kids.push(heading(`${thousands(catalog.length)} skills available as part of plugins`, null));
         if (!found.length) kids.push(dim(q ? "No skill in the marketplaces matches" : "Nothing more to add"));
         for (const s of found) {
           const key = `${agent}:c:${s.path}`, i = reg(key, (cx) => this.read(s, cx)), pk = `${agent}:a:${s.plugin}`;
@@ -733,10 +732,8 @@ export default class Extensions extends View {
         // Browse: the catalog, most installed first, searched by the script.
         const avail = mine ? a?.available ?? [] : [];
         if (!mine) kids.push(dim(`Browse and install ${LABEL[agent]}'s plugins with /plugins in ${LABEL[agent]}.`));
-        else kids.push(heading("Plugins available", null, this.loading.plugins ? div().text_color(t.dim).child(q ? "Searching…" : "Loading…") : null));
+        else kids.push(heading(a?.total != null ? `${thousands(a.total)} plugins available` : "Plugins available", null, this.loading.plugins ? div().text_color(t.dim).child(q ? "Searching…" : "Loading…") : null));
         if (mine && !avail.length && this.loading.plugins) kids.push(sub(q ? "Searching…" : "Loading plugins…"));
-        if (mine && avail.length && a?.total != null) kids.push(h_flex().px(8).pb(6).gap(8).items_center().text_size(12).text_color(t.dim)
-          .child(div().child(`${thousands(avail.length)} of ${thousands(a.total)}${q ? "" : " · most installed first"}`)));
         if (mine && !avail.length && !this.loading.plugins) kids.push(dim(q ? "No plugin in the marketplaces matches" : "Nothing more to install"));
         for (const p of avail) {
           const key = `${agent}:a:${p.id}`, i = reg(key, toggle(key), true), on = this.open === key;
@@ -831,7 +828,7 @@ export default class Extensions extends View {
           .child(link(`hint-refresh-${key}`, "Refresh", (cx) => this.load("mcp", cx), t.accent)));
         if (this.fail[key]) kids.push(failLine(key));
       }
-      if (this.browse) { kids.push(heading("New server", null), sub("Paste a URL, or the command that starts it.")); addServerForm(); }
+      if (this.browse) { kids.push(heading("New server", null)); addServerForm(); }
     }
     this.rows = rows;
     this.rowKid = rowKid;
