@@ -13,7 +13,9 @@
 
 import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { spaces, machines, panes, agents, terminals, setAgentOrder, run, openOverlay, exec, hc, home, appHome, readTextFile, theme, shared, setShared, watchFolder, window, layout, notify, focused, nextCommand } from "herdr";
+import { machines, agents, setAgentOrder, run, openOverlay, hc, appHome, readTextFile, theme, setShared, watchFolder, window, layout, notify, nextCommand } from "herdr";
+// Folders in one form on Windows (paths.js), from Herdr, from scripts and from what's stored.
+import { spaces, panes, terminals, focused, home, shared, exec, fix } from "./paths.js";
 import { plan, asks, plural } from "./close-plan.js";
 import { codexTitle, agentTask, isCodex, sentenceCase } from "./agent-name.js";
 
@@ -559,7 +561,7 @@ export default class Spaces extends View {
       // Folders handed off to (handoff.sh lists them in "pin"): pinned, as the
       // menus' Pin does, so they stay listed.
       const p = await exec("sh", ["-c", 'f="$HOME/.local/share/over9k/pin"; [ -s "$f" ] || exit 0; mv "$f" "$f.$$" && cat "$f.$$" && rm -f "$f.$$"'], m ? { on: m } : {}).catch(() => null);
-      const handed = (p?.stdout ?? "").split("\n").map((d) => d.trim().replace(/\/+$/, "")).filter(Boolean);
+      const handed = (p?.stdout ?? "").split("\n").map((d) => (m ? d : fix(d)).trim().replace(/\/+$/, "")).filter(Boolean);
       if (handed.length) this.pinHanded(handed, m);
       // Another computer's rule, once its helpers are there (written again when its folders change).
       const sig = m && JSON.stringify(loc);
@@ -1068,7 +1070,7 @@ export default class Spaces extends View {
   // started, and its session says where it is (claude-info.py). Only a linked
   // worktree is taken from there: a shell command's folder comes and goes.
   worksIn(address, cwd) {
-    const said = (this.info[address]?.cwd ?? "").replace(/\/+$/, "");
+    const said = (address.includes("/") ? this.info[address]?.cwd ?? "" : fix(this.info[address]?.cwd ?? "")).replace(/\/+$/, "");
     if (!said || said === cwd) return cwd;
     if (!this.tops.has(said)) this.wantTops?.add(said);
     return this.wts.has(this.tops.get(said)) ? said : cwd;

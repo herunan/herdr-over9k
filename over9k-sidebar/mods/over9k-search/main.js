@@ -11,7 +11,9 @@
 
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
-import { agents, spaces, panes, machines, run, props, closeOverlay, theme, shared, home, settings } from "herdr";
+import { agents, machines, run, props, closeOverlay, theme, settings } from "herdr";
+// Folders in one form on Windows (paths.js; over9k's, copied).
+import { spaces, panes, shared, home } from "./paths.js";
 import { agentTask } from "./agent-name.js";
 
 const APP_NAMES = { antigravity: "Antigravity" };

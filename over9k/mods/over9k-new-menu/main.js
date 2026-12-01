@@ -15,7 +15,9 @@
 
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex, v_flex, InputState, Input } from "gpui-base";
-import { theme, spaces, panes, knownAgents, run, openOverlay, closeOverlay, props, window, keys, exec, home, appHome, shared, setShared, notify, readTextFile, pickFolder, layout } from "herdr";
+import { theme, knownAgents, run, openOverlay, closeOverlay, props, window, keys, appHome, setShared, notify, readTextFile, layout } from "herdr";
+// Folders in one form on Windows (paths.js; over9k's, copied).
+import { spaces, panes, exec, home, shared, pickFolder, fix } from "./paths.js";
 
 // Past sessions of each agent, newest first, as lines of id, when (seconds),
 // title, the folder it ran in, and the model and provider it last used. With a folder ($1): those started there;
@@ -50,11 +52,12 @@ done`,
   codex: `db="$HOME/.codex/state_5.sqlite"; [ -f "$db" ] || exit 0
 q="select id, updated_at, replace(replace(substr(coalesce(nullif(name, ''), nullif(title, ''), first_user_message), 1, 90), char(10), ' '), char(9), ' '), cwd, coalesce(model, ''), model_provider from threads
   where archived = 0 and coalesce(thread_source, '') in ('', 'user') and source not like '{%'"
-if [ -n "$1" ]; then q="$q and cwd = '$(printf %s "$1" | sed "s/'/''/g")'"; fi
+# On Windows Codex keeps C:/x as \\\\?\\C:\\x: compared with that prefix off and its \\ (char 92) as /.
+if [ -n "$1" ]; then q="$q and '$(printf %s "$1" | sed "s/'/''/g")' in (cwd, replace(replace(cwd, char(92) || char(92) || '?' || char(92), ''), char(92), '/'))"; fi
 sqlite3 -separator "$(printf '\\t')" "$db" "$q order by updated_at desc limit 40" 2>/dev/null`,
   // Pi keeps them in ~/.pi/agent/sessions/--<folder, dashed>--; the title is
-  // the first message.
-  pi: `if [ -n "$1" ]; then set -- "$HOME/.pi/agent/sessions/-$(printf %s "$1" | tr / -)--"/*.jsonl
+  // the first message. (Dashed: no leading /, then / and : as -, so C:/x is C--x.)
+  pi: `if [ -n "$1" ]; then set -- "$HOME/.pi/agent/sessions/--$(printf %s "$1" | sed 's#^/##; s#[/:]#-#g')--"/*.jsonl
 else set -- "$HOME"/.pi/agent/sessions/*/*.jsonl; fi
 ls -t "$@" 2>/dev/null | head -n 40 | while read -r f; do
   head -n 1 "$f" | jq -r '[.id, .cwd] | @tsv' 2>/dev/null | { IFS="$(printf '\\t')" read -r id c
@@ -143,7 +146,8 @@ async function scanFolders(machine = null) {
     ...(machine ? [...(shared("projects.autoOn")?.[machine] ?? []).filter(d => !(mine.hidden ?? []).includes(d)), ...(mine.pinned ?? [])] : shared("projects.listed") ?? []),
     ...spaces().filter(s => (s.machine ?? null) === machine).map(s => norm(s.folder))]);
   const off = new Set(machine ? [...(mine.hidden ?? []), ...(mine.unpinned ?? [])] : [...(shared("projects.hidden") ?? []), ...(shared("projects.unpinned") ?? [])]);
-  return (r?.stdout ?? "").split("\n").filter(Boolean)
+  // (Claude Code's sessions name their folders the Windows way: one form, once each.)
+  return [...new Set((r?.stdout ?? "").split("\n").filter(Boolean).map((d) => (machine ? d : fix(d))))]
     .filter((d) => d !== h && !code.has(d) && !d.startsWith("/tmp/") && !listed.has(d))
     .map((d) => ({ dir: d, unpinned: off.has(d) }));
 }
@@ -254,7 +258,9 @@ export default class NewMenu extends View {
       for (const [key, script] of Object.entries(SESSIONS)) cx.spawn(async cx => {
         const r = await exec("sh", ["-c", script, "sh", this.folder.replace(/\/+$/, "")], there).catch(() => null);
         const list = (r?.stdout ?? "").split("\n").filter(Boolean).map(l => {
-          const [id, when, title, cwd, model, provider, cleared] = l.split("\t");
+          // Windows' sqlite3 ends its lines \r\n, and each agent writes folders its own way.
+          let [id, when, title, cwd, model, provider, cleared] = l.replace(/\r$/, "").split("\t");
+          if (!this.machine) cwd = fix(cwd);
           // Clear + recap renames the old one "[Cleared] <name>"; one found
           // continued elsewhere gets the same prefix.
           const plain = (title ?? "").replace(/^\[cleared\] /i, "").replace(/ \(cleared\)$/, "") || "Untitled session";
