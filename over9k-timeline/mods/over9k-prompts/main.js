@@ -15,6 +15,7 @@
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, TextView } from "gpui-base";
 import { theme, exec, home, appHome, focused, agents, panes, readTextFile, hc, shared } from "herdr";
+import { agentTask } from "./agent-name.js";
 
 // Python 3 runs as "python3", else "python" (as on Windows): found once.
 let PY = null;
@@ -75,7 +76,8 @@ export default class Prompts extends View {
     const f = focused();
     // In an agent's Chat view (over9k-chat), the chat stands for its terminal.
     const chat = f?.pane ? (shared("over9k-chat.panes") ?? {})[f.pane] : null;
-    const here = f?.agent ?? (f?.terminal && agents().some((a) => a.address === f.terminal) ? f.terminal : null) ?? (chat && agents().some((a) => a.address === chat) ? chat : null);
+    // (A chat's agent first: focus can still name another agent while a chat has it.)
+    const here = (chat && agents().some((a) => a.address === chat) ? chat : null) ?? f?.agent ?? (f?.terminal && agents().some((a) => a.address === f.terminal) ? f.terminal : null);
     if (here && here !== this.agent) { this.agent = here; this.transcript = null; this.size = null; this.open = null; this.at = 0; this.prompts = []; cx.notify(); }
     if (!this.agent || this.busy) return;
     this.busy = true;
@@ -129,9 +131,12 @@ export default class Prompts extends View {
     });
   }
 
+  // The session's title, as the sidebar names it; else the program's name.
   name() {
     const a = agents().find((x) => x.address === this.agent);
-    return a?.tab_name || a?.program?.name || "";
+    if (!a) return "";
+    const cwd = panes().find((p) => p.terminal === this.agent)?.cwd;
+    return a.pane_name || agentTask(a, cwd) || a.program?.name || "";
   }
 
   render(cx) {
