@@ -865,7 +865,7 @@ export default class Chat extends View {
       .when(!on, (el) => el.text_color(t.muted).hover((x) => x.bg(t.hover).text_color(t.foreground)))
       .on_mouse_down("left", (_e, cx) => { cx.stop_propagation(); this.micDown(cx); })
       // Letting go anywhere stops a held recording (not only over the mic).
-      .on_window_mouse_up((_e, cx) => { if (this.micAt) this.micUp(cx); })
+      .on_window_mouse_up("left", (_e, cx) => { if (this.micAt) this.micUp(cx); })
       .child(on ? svg(ICON("mic")).size(14).loop("opacity", { from: 1, to: 0.35, period: 900 }) : svg(ICON("mic")).size(14));
   }
 
