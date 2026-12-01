@@ -81,7 +81,7 @@ while [ "$off" -lt "$size" ]; do
   fi
   [ "$n" -gt 0 ] || break
   # Only the lines any grep below could match.
-  lines '<task-id>|Successfully stopped task: |/tasks/|"name":"(Bash|Monitor|CronCreate|CronDelete|ScheduleWakeup)"|backgroundTaskId|"taskId":"|humanSchedule|scheduledFor' "$chunk" > "$chunk.f" 2>/dev/null
+  lines '<task-id>|Successfully stopped task: |tasks[/\\]|"name":"(Bash|Monitor|CronCreate|CronDelete|ScheduleWakeup)"|backgroundTaskId|"taskId":"|humanSchedule|scheduledFor' "$chunk" > "$chunk.f" 2>/dev/null
   # What the new lines hold, one fact a line: "E id" a task that ended, "O folder"
   # where its background output goes (a session started again writes to a new
   # one), and as JSON each tool use ({u, n, i}) and tool result ({k, t, r}).
@@ -94,6 +94,8 @@ while [ "$off" -lt "$size" ]; do
     { LC_ALL=C grep -o '<task-id>[a-z0-9]*</task-id>.\{0,255\}.\{0,255\}.\{0,90\}' "$chunk.f" | LC_ALL=C grep -E '<status>|Monitor expired' | grep -o '^<task-id>[a-z0-9]*' | cut -c10-
       LC_ALL=C grep -o 'Successfully stopped task: [a-z0-9]*' "$chunk.f" | cut -d' ' -f4; } 2>/dev/null | sed 's/^/E /'
     LC_ALL=C grep -o '/[^ "\\<]*/tasks/[a-z0-9]*\.output' "$chunk.f" 2>/dev/null | tail -n 1 | sed 's|/[^/]*$||; s/^/O /'
+    # On Windows it's C:\Users\…\tasks\x.output (each \ doubled, as JSON has it): kept as C:/Users/….
+    LC_ALL=C grep -o '[A-Za-z]:\\\\[^ "<]*\\\\tasks\\\\[a-z0-9]*\.output' "$chunk.f" 2>/dev/null | tail -n 1 | sed 's|\\\\*|/|g; s|/[^/]*$||; s/^/O /'
     LC_ALL=C grep -E '"name":"(Bash|Monitor|CronCreate|CronDelete|ScheduleWakeup)"|backgroundTaskId|"taskId":"|humanSchedule|scheduledFor' "$chunk.f" 2>/dev/null | jq -cR '
       def some: with_entries(select(.value != null));
       fromjson? | if .type == "assistant" then .message.content[]? | select(.type == "tool_use")
