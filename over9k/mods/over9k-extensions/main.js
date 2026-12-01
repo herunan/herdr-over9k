@@ -24,7 +24,7 @@
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, TextView, InputState, Input, ScrollHandle } from "gpui-base";
-import { theme, exec, home, appHome, focused, agents, panes, spaces, layout, readTextFile, run, checking, props, openOverlay, closeOverlay, shared, setShared } from "herdr";
+import { theme, exec, home, appHome, focused, agents, panes, spaces, layout, readTextFile, run, checking, props, openOverlay, closeOverlay, shared, setShared, nextCommand } from "herdr";
 
 // Python 3 runs as "python3", else "python" (as on Windows): found once.
 let PY = null;
@@ -145,6 +145,15 @@ export default class Extensions extends View {
     this.typing = new Set(); // the fields that have the keyboard
     this.rows = []; // the keyboard's rows, as last drawn: { key, fn }
     this.rowKid = []; // each row's place among the list's children (to scroll to it)
+    // Commands from the confirm dialog: "uninstall <agent> <plugin id>".
+    if (!checking() && !this.browse) cx.spawn(async (cx) => {
+      for (;;) {
+        const c = await nextCommand();
+        const m = /^uninstall (claude|codex) (\S+)$/.exec(c ?? "");
+        if (m) this.act(`${m[1]}:p:${m[2]}`, "Removing…", m[1], ["plugin", "uninstall", m[2]], cx, (cx) => this.pluginChanged(cx));
+        cx.notify();
+      }
+    });
     this.search = InputState.new({ placeholder: "Search" });
     this.search.on("change", (_e, cx) => this.typed(cx));
     this.search.on("submit", (_e, cx) => this.activate(cx));
@@ -329,6 +338,12 @@ export default class Extensions extends View {
 
   // A plugin changed: its list and the skills again (a plugin brings skills),
   // MCP next time it shows (one may bring servers), and the restart notice.
+  // Are you sure? Herdr's confirm dialog; yes runs "over9k-extensions.<what>",
+  // which reaches this copy's command loop (init).
+  confirm(title, detail, what) {
+    openOverlay({ mod: "confirm", kind: "dialog", width: 380, height: 170, props: { title, detail, command: { name: `over9k-extensions.${what}` } } });
+  }
+
   // A small icon button for a row (20 px, no gap between its kind).
   miniIcon(t, id, icon, tip, fn) {
     return div().id(id).size(20).flex_none().flex().items_center().justify_center().rounded(5).cursor_pointer()
@@ -664,7 +679,8 @@ export default class Extensions extends View {
               .when(mine && p.marketplace !== "builtin", (el) => el.child(h_flex().flex_none().gap(0).items_center()
                 .child(this.miniIcon(t, `upd-${key}`, this.busy[key] === "Updating…" ? svg(`${ICON}/refresh.svg`).size(13).spin(900) : svg(`${ICON}/update.svg`).size(13), "Update",
                   (cx) => this.act(key, "Updating…", agent, ["plugin", "update", p.id], cx, (cx) => this.pluginChanged(cx))))
-                .child(this.miniIcon(t, `rm-${key}`, svg(`${ICON}/uninstall.svg`).size(13), "Uninstall", () => { this.asking = key; }))))
+                .child(this.miniIcon(t, `rm-${key}`, svg(`${ICON}/uninstall.svg`).size(13), "Uninstall", () => this.confirm(`Uninstall ${p.name}?`,
+                  "Its skills, commands and servers go too. Restart running agents, or run /reload-plugins in them, after.", `uninstall ${agent} ${p.id}`)))))
               .when(mine, (el) => el.child(this.skillSwitch(t, key, { off: !p.enabled }, (cx) => {
                 // Flips at once; Claude Code's enable / disable runs meanwhile.
                 const was = p.enabled;
@@ -676,11 +692,6 @@ export default class Extensions extends View {
               .when(Boolean(what), (el) => el.child(div().text_size(11).text_color(t.dim).child(`Adds ${what}`)))
               // While Update or Uninstall runs: what it's doing.
               .when(mine && Boolean(this.busy[key]), (el) => el.child(h_flex().pt(4).child(button(`busy-${key}`, "", () => {}, { busy: this.busy[key] }))))));
-          if (this.asking === key) kids.push(h_flex().id(`ask-${key}`).mx(8).mb(4).px(10).py(7).gap(8).items_center().rounded(8)
-            .border_1().border_color(t.ansi1).text_size(12)
-            .child(div().flex_1().min_w(0).whitespace_normal().child(`Uninstall ${p.name}?`))
-            .child(button(`ask-yes-${key}`, "Uninstall", (cx) => { this.asking = null; this.act(key, "Removing…", agent, ["plugin", "uninstall", p.id], cx, (cx) => this.pluginChanged(cx)); }, { tone: t.ansi1 }))
-            .child(button(`ask-no-${key}`, "Cancel", () => { this.asking = null; })));
           if (this.fail[key]) kids.push(failLine(key));
         }
         }

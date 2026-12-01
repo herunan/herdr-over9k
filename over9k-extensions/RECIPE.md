@@ -31,8 +31,9 @@ a 10px radius.
 - **Plugins:**
   - A row per installed plugin: name, marketplace in `dim`, version, an Update
     icon (an up arrow; ↻ spinning while it runs), an Uninstall icon (a package
-    with a minus), close together; Uninstall asks first in a line under the row,
-    "Uninstall <name>?" with Uninstall (red) and Cancel (Esc cancels too) and an on/off switch (enable / disable). Open, its description and
+    with a minus), close together; Uninstall asks first in Herdr's confirm dialog
+    ("Uninstall <name>?"; Enter or its button uninstalls, Esc cancels), whose
+    yes comes back as the mod command "over9k-extensions.uninstall <agent> <id>" and an on/off switch (enable / disable). Open, its description and
     what it adds ("Adds 2 skills, 1 command, 1 MCP server"). Built-in plugins
     (marketplace `builtin`) come with Claude Code: just the switch.
   - **Browse**: the marketplaces' plugins, most installed first: name,
