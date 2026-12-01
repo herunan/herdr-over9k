@@ -981,10 +981,22 @@ export default class Spaces extends View {
       .children(dotted(parts))
       .when(Boolean(o.cache && i.cold), (el) => el.child(div().id(`exp-${terminal}`).ml(4).px(2).rounded(4).cursor_pointer().text_color(t.ansi1)
         .hover((s) => s.bg(t.hover))
+        .when(this.expArmed === terminal, (el) => el.bg(t.hover))
         .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
         .on_hover((on, cx) => { if (on) this.hoverExp = terminal; else if (this.hoverExp === terminal) this.hoverExp = null; cx.notify(); })
-        .on_click((_e, cx) => { cx.stop_propagation(); this.freshStart(terminal, i.transcript, name, cx); })
-        .child(this.hoverExp === terminal ? "clear + recap" : "exp.")))
+        // A second click clears it (#36): the first only arms it for 4 s, as a
+        // stray click on the small label would otherwise end the conversation.
+        .on_click((_e, cx) => {
+          cx.stop_propagation();
+          if (this.expArmed !== terminal) {
+            this.expArmed = terminal;
+            cx.timer.after(4000, (cx) => { if (this.expArmed === terminal) { this.expArmed = null; cx.notify(); } });
+            return cx.notify();
+          }
+          this.expArmed = null;
+          this.freshStart(terminal, i.transcript, name, cx);
+        })
+        .child(this.expArmed === terminal ? "click again to clear + recap" : this.hoverExp === terminal ? "clear + recap" : "exp.")))
       .when(Boolean(extra), (el) => el.child(extra.ml(5)));
   }
 
@@ -1725,7 +1737,10 @@ export default class Spaces extends View {
     cx.spawn(async (cx) => {
       let changed = false;
       for (const p of shells) {
-        const r = await hc(["read", p.terminal, "--lines", "200"]).catch(() => null);
+        // The screen only: reading history makes herdr-core scroll a full-screen app
+        // that takes the mouse (wheel events, ~2 s a read), and typing in it lags (#14).
+        // A command whose prompt has scrolled off keeps the name found before.
+        const r = await hc(["read", p.terminal, "--lines", "0"]).catch(() => null);
         const lines = (r?.stdout ?? "").split("\n").map((l) => /^\s*\u276f\s+(\S.*?)\s*$/.exec(l)?.[1]).filter(Boolean);
         const last = lines[lines.length - 1];
         if (last && last !== this.lastCmd[p.terminal]) { this.lastCmd[p.terminal] = last; changed = true; }

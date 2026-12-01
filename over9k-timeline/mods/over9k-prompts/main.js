@@ -123,7 +123,7 @@ export default class Prompts extends View {
   readLive(cx) {
     const at = this.agent;
     cx.spawn(async (cx) => {
-      const r = await hc(["read", at]).catch(() => null);
+      const r = await hc(["read", at, "--lines", "0"]).catch(() => null);
       const lines = (r?.stdout ?? "").split("\n").filter((l) => /\(\s*(?:\d+h\s*)?(?:\d+m\s*)?\d+s\s*·\s*↓\s*[\d.]+k?\s*tokens/.test(l));
       const m = /\(\s*(?:(\d+)h\s*)?(?:(\d+)m\s*)?(\d+)s\s*·\s*↓\s*([\d.]+)(k?)\s*tokens/.exec(lines.pop() ?? "");
       this.live = at === this.agent && m ? { secs: (+(m[1] ?? 0)) * 3600 + (+(m[2] ?? 0)) * 60 + +m[3], tokens: Math.round(parseFloat(m[4]) * (m[5] ? 1000 : 1)) } : null;

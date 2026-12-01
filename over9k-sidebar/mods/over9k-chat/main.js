@@ -257,7 +257,7 @@ export default class Chat extends View {
         const h = harness(a);
         // The screen, every time: the live line, a question, the mode as it is now
         // (and the whole chat when chat.py can't read this harness).
-        const r0 = await hc(["read", this.terminal]).catch(() => null);
+        const r0 = await hc(["read", this.terminal, "--lines", "0"]).catch(() => null);
         const before = JSON.stringify(this.screen ? { ...this.screen, lines: undefined } : null);
         this.screen = r0?.code === 0 ? readScreen(r0.stdout) : null;
         const screenChanged = before !== JSON.stringify(this.screen ? { ...this.screen, lines: undefined } : null);
@@ -527,7 +527,7 @@ export default class Chat extends View {
     cx.spawn(async (cx) => {
       await hc(["interrupt", this.terminal]).catch(() => null);
       await new Promise((ok) => cx.timer.after(400, () => ok()));
-      const r = await hc(["read", this.terminal]).catch(() => null);
+      const r = await hc(["read", this.terminal, "--lines", "0"]).catch(() => null);
       const prompt = [...(r?.stdout ?? "").split("\n")].reverse().find((l) => /^\s*[❯>]\s/.test(l));
       if (prompt && /^\s*[❯>]\s+\S/.test(prompt) && !/^\s*[❯>]\s+Try\s+"/.test(prompt)) await hc(["keys", this.terminal, "enter"]).catch(() => null);
       this.queue.forEach((q) => { q.queued = false; });
@@ -581,7 +581,7 @@ export default class Chat extends View {
       cx.spawn(async (cx) => {
         try {
           for (let i = 0; i < 8; i++) {
-            const r = await hc(["read", this.terminal]).catch(() => null);
+            const r = await hc(["read", this.terminal, "--lines", "0"]).catch(() => null);
             const now = readScreen(r?.stdout).mode;
             // Can't see the footer (something over it): stop rather than press blind.
             if (!now) { this.failed = "Couldn't see the mode on the terminal's screen"; break; }
