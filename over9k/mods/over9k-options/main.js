@@ -47,7 +47,13 @@ const SUB_ITEMS = [
   ["subTime", "Running for"],
 ];
 // Options' pages (the navigator on the left).
-const PAGES = [["folders", "Folders"], ["spaces", "Space rows"], ["agents", "Agent rows"], ["subs", "Subagent rows"], ["usage", "Usage"], ["todos", "To-do"], ["timeline", "Timeline"], ["extensions", "Extensions"], ["chat", "Chat view"], ["preview", "Preview"], ["voice", "Voice"], ["claude", "Session footers"], ["look", "Look"], ["logo", "Logo"]];
+// Options' pages, under the navigator's headings: [id, title, heading].
+const PAGES = [
+  ["folders", "Folders", "Sidebar"], ["spaces", "Space rows", "Sidebar"], ["agents", "Agent rows", "Sidebar"], ["subs", "Subagent rows", "Sidebar"], ["usage", "Usage", "Sidebar"],
+  ["todos", "To-do", "Panels"], ["panels", "Timeline, Extensions, Preview", "Panels"],
+  ["chat", "Chat view", "Agents"], ["voice", "Voice", "Agents"], ["claude", "Session footers", "Agents"],
+  ["look", "Look", "Window"], ["tabs", "Tabs", "Window"], ["logo", "Logo", "Window"],
+];
 // The usage section above Settings (over9k-usage): whether it shows, and which services.
 const USAGE_ITEMS = [
   ["usage", "Show usage", "Limits per service, above Settings"],
@@ -251,7 +257,7 @@ export default class SidebarOptions extends View {
       .when(others.length > 0, (el) => el.child(dropdown))
       .child(place("chats", "Chats"))
       .child(place("projects", "Projects"))
-      .when(!m, (el) => el.child(check(["keepUpToDate", "Add new projects automatically", "Off: add them from + \u203a Add spaces"])))
+      .when(!m, (el) => el.child(check(["keepUpToDate", "Add new projects automatically", "New repos in your folders show up on their own"])))
       .child(m ? this.remoteHandoff(t, o, m) : check(["handoffRule", "Hand off project work", HANDOFF]))
       // The footer's look for a newer Over9k (the Update chip, the notice above).
       .when(!m && !this.setup, (el) => el.child(group("Updates", null)).child(check(["checkUpdates", "Check for updates", "Every few hours, from the folder you installed from"])))
@@ -339,7 +345,7 @@ export default class SidebarOptions extends View {
       .children(AGENT_ITEMS.map(check))
       .child(needs("agents", "Antigravity's context needs its session footer."))
       .child(group("Closing", "A space, or an agent that's still working, always asks first.", false))
-      .child(check(["askIdle", "Ask before closing an idle agent", "Off: it closes at once, and can be resumed from the + menu"]));
+      .child(check(["askIdle", "Ask before closing an idle agent", "One that isn't working asks too (it can be resumed from the + menu either way)"]));
     if (this.page === "usage") return page
       .child(group("Usage", "Each service's 5-hour and weekly limits. Green, yellow from 50%, red from 80%. Click a row for every limit, and a limit to make it that row's headline.", true))
       .children(USAGE_ITEMS.map(check))
@@ -351,19 +357,15 @@ export default class SidebarOptions extends View {
       .when(Boolean(this.swHere), (el) => el
         .child(check(["voice", "Superwhisper pop-up for new agents", "Answer by voice when one finishes. /superwhisper on or off in an agent changes it for that one and for new ones"])))
       .when(!this.swHere, (el) => el.child(div().pt(4).text_size(12).text_color(t.dim).child("Needs Superwhisper (superwhisper.com) and its Claude Code plugin, on macOS.")));
-    if (this.page === "timeline") return page
-      .child(group("Timeline", "Your prompts in the agent you're in, in the right panel: what it did, how long it worked, when it finished, tokens.", true))
-      .child(check(["timeline", "Timeline", "On: the Timeline button and panel. Off: both hidden"]));
-    if (this.page === "extensions") return page
-      .child(group("Extensions", "Your agents' skills, plugins and MCP servers, in the right panel: read them, install plugins from the marketplaces, sign in to servers.", true))
-      .child(check(["extensions", "Extensions", "On: the Extensions button and panel. Off: both hidden"]));
+    if (this.page === "panels") return page
+      .child(group("Panels", "What opens in the right panel, each with its button in the top bar.", true))
+      .child(check(["timeline", "Timeline", "Your prompts in the agent you're in: what it did, how long it worked, the tokens it wrote"]))
+      .child(check(["extensions", "Extensions", "Your agents' skills, plugins and MCP servers: read, install, switch on and off, sign in"]))
+      .child(check(["preview", "Preview", "What you're building, live: a web page, or an iOS simulator or Android emulator"]))
+      .child(div().pt(8).text_size(11).text_color(t.dim).child("Preview's web view needs Chrome, Chromium, Brave or Edge. iOS needs Xcode and Node (macOS); Android, the Android SDK and Node."));
     if (this.page === "chat") return page
-      .child(group("Chat view", "An agent's session as a chat, in place of its terminal: CLI | Chat in its pane's bar.", true))
-      .child(check(["chat", "Chat view", "On: the CLI | Chat switch, the pane menu's Chat view and Cmd+Shift+M. Off: all hidden, and open chats go back to their CLI"]));
-    if (this.page === "preview") return page
-      .child(group("Preview", "What you're building, live: a web page in a browser of its own, or an iOS simulator or Android emulator. Beside the panes or in full, and you click, scroll and type in it.", true))
-      .child(check(["preview", "Preview", "On: the Preview button and panel. Off: both hidden"]))
-      .child(div().pt(8).text_size(11).text_color(t.dim).child("Web needs Chrome, Chromium, Brave or Edge. iOS needs Xcode and Node (macOS); Android, the Android SDK and Node."));
+      .child(group("Chat view", "An agent's session as a chat, in place of its terminal.", true))
+      .child(check(["chat", "Chat view", "CLI | Chat in an agent pane's bar, the pane menu's Chat view and Cmd+Shift+M"]));
     if (this.page === "claude") return page
       .child(group("Session footers", "The line under an agent's prompt. Agent rows, subagent rows and Usage read each agent directly: its files, or the session footer it already shows. Some details only reach a session footer, so those agents need Over9k's.", true))
       .child(check(["claudeStatus", "Claude Code", "Needed for Claude's 5-hour and weekly limits (or API spend) in Usage."]))
@@ -372,8 +374,10 @@ export default class SidebarOptions extends View {
       .child(div().pt(8).text_size(11).text_color(t.dim).child("Codex and Pi need none. While one is on, it shows instead of any session footer you set up yourself; yours comes back when it's off. Applies to agents you start next."));
     if (this.page === "look") return page
       .child(group("Look", "The window itself. Colours stay your theme's.", true))
-      .child(check(["translucent", "Translucent", "Frosted glass: the sidebar and bars show what's behind the window, blurred. Terminals stay solid. The blur needs macOS, Windows, or a Wayland desktop that does it, such as KDE"]))
-      .child(check(["tabs", "Tabs in the top bar", "On: the space's tabs and a + above the panes. Off: the bar keeps only its panel buttons; the sidebar lists every agent and terminal"]));
+      .child(check(["translucent", "Translucent", "Frosted glass: the sidebar and bars show what's behind the window, blurred. Terminals stay solid. The blur needs macOS, Windows, or a Wayland desktop that does it, such as KDE"]));
+    if (this.page === "tabs") return page
+      .child(group("Tabs", "A space's tabs, above its panes.", true))
+      .child(check(["tabs", "Tabs in the top bar", "The space's tabs and a + above the panes. Without them the top bar goes and the panes move up; the sidebar lists every agent and terminal"]));
     if (this.page === "logo") return page
       .child(group("Logo", "Your company's logo in the sidebar's header, in place of Herdr's icon and as high. SVG, PNG or JPEG.", true))
       .child(this.logoSlot(t, o, "light", "Light themes", "#ffffff"))
@@ -569,8 +573,11 @@ export default class SidebarOptions extends View {
       .on_click((_e, cx) => { pick(); cx.notify(); }).child(div().truncate().child(text));
     const head = (text) => div().px(10).pt(12).pb(4).text_size(10.5).text_color(t.dim).child(text.toUpperCase());
     const col = v_flex().id("nav").w(176).flex_none().h_full().overflow_y_scrollbar().pr(10).border_r_1().border_color(t.border);
-    if (this.tab !== "help") return col.children(PAGES.filter(([id]) => (id !== "logo" || hasHeader()) && (id !== "look" || hasFooter()))
-      .map(([id, text]) => item(id, text, this.page === id, () => { this.page = id; })));
+    if (this.tab !== "help") {
+      const shown = PAGES.filter(([id]) => (id !== "logo" || hasHeader()) && (id !== "look" || hasFooter()));
+      return col.children(shown.flatMap(([id, text, part], i) => [...(i === 0 || shown[i - 1][2] !== part ? [head(part)] : []),
+        item(id, text, this.page === id, () => { this.page = id; })]));
+    }
     const topics = helpTopics(this, theme());
     return col.children(topics.flatMap((x, i) => [...(i === 0 || topics[i - 1].part !== x.part ? [head(x.part)] : []),
       item(`help-${i}`, x.title, this.topic === i, () => { this.topic = i; })]));

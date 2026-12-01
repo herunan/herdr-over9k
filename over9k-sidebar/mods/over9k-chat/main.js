@@ -1034,10 +1034,19 @@ export default class Chat extends View {
     // Your message just sent, until the transcript has it.
     const msgs = this.messages;
     // Sent messages leave the queue once the transcript has them.
-    const said = (q) => msgs.some((m) => m.role === "user" && (m.text.trim() === q.text.trim() || m.text.includes(q.text.trim().slice(0, 80))) && new Date(m.at) >= new Date(q.at) - 5000);
+    // Matched without attachments (the conversation's copy has its @paths taken out
+    // and shown as files), and on their start (Claude Code may tidy the rest).
+    const bare = (x) => (x ?? "").replace(/(?:^|\s)@\S[^\n]*?(?= @\S|\n|$)/g, " ").replace(/\s+/g, " ").trim();
+    const said = (q) => msgs.some((m) => {
+      if (m.role !== "user" || new Date(m.at) < new Date(q.at) - 5000) return false;
+      const a = bare(m.text), b = bare(q.text);
+      return a === b || (a && b && (a.startsWith(b.slice(0, 60)) || b.startsWith(a.slice(0, 60)))) || (!b && (m.files?.length || m.images?.length));
+    });
     this.queue = this.queue.filter((q) => !said(q) && Date.now() - new Date(q.at) < 30 * 60000);
     const lastQueued = this.queue.map((q) => q.queued).lastIndexOf(true);
-    const all = [...msgs, ...this.queue.map((q, k) => ({ role: "user", text: q.text, at: q.at, images: [], pending: true, queued: q.queued, latest: k === lastQueued }))];
+    // Waiting ones as they'll read: attachments as their names, not their paths.
+    const all = [...msgs, ...this.queue.map((q, k) => ({ role: "user", text: bare(q.text), at: q.at, images: [], pending: true, queued: q.queued, latest: k === lastQueued,
+      files: [...(q.text.matchAll(/(?:^|\s)@(\S[^\n]*?)(?= @\S|\n|$)/g))].map((m) => ({ name: m[1].split("/").pop(), path: m[1], kind: /\.(png|jpe?g|gif|webp|svg)$/i.test(m[1]) ? "image" : "file" })) }))];
     const name = this.title();
     const words = { working: "Working", blocked: "Needs you", done: "Done", idle: "Ready" }[status] ?? "";
     const color = { working: t.working, blocked: t.blocked, done: t.done }[status] ?? t.dim;
