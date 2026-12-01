@@ -590,8 +590,8 @@ export default class Extensions extends View {
       if (this.browse && agent !== "claude") kids.push(dim(`Browse ${LABEL[agent]}'s skills with /skills in ${LABEL[agent]}.`));
       if (this.browse && agent === "claude") {
         const found = catalog.filter((s) => matches(q, s.name, s.description, s.plugin, s.pluginDescription));
-        kids.push(heading("In the marketplaces", catalog.length));
-        if (a?.elsewhere) kids.push(dim(`Skills in plugins not installed yet. ${a.elsewhere} more plugins are hosted outside their marketplace: find them under Plugins; their skills show once installed.`));
+        kids.push(heading("Skills you can add", catalog.length));
+        kids.push(dim("Install adds the plugin it comes in. Plugins have more."));
         if (!found.length) kids.push(dim(q ? "No skill in the marketplaces matches" : "Nothing more to add"));
         for (const s of found) {
           const key = `${agent}:c:${s.path}`, i = reg(key, (cx) => this.read(s, cx)), pk = `${agent}:a:${s.plugin}`;
@@ -616,7 +616,7 @@ export default class Extensions extends View {
         kids.push(heading("Add a marketplace", null));
         kids.push(v_flex().px(8).pb(6).gap(4)
           .child(Input.new(this.market).h(28).px(9).rounded(7).bg(t.raised).text_size(12.5).text_color(t.foreground))
-          .child(div().text_size(11).text_color(t.dim).child(this.busy["claude:mk:add"] ?? "owner/repo, a URL or a path · Enter adds it")));
+          .child(div().text_size(11).text_color(t.dim).child(this.busy["claude:mk:add"] ?? "A GitHub owner/repo, a URL or a folder · Enter adds it")));
         for (const key of Object.keys(this.fail).filter((k) => k === "claude:mk:add")) kids.push(failLine(key));
         const sugg = SUGGESTED.filter((x) => !have.has(x.repo.toLowerCase()) && matches(q, x.repo, x.about));
         if (sugg.length) {
@@ -629,7 +629,7 @@ export default class Extensions extends View {
             if (this.fail[key]) kids.push(failLine(key));
           }
         }
-        kids.push(heading("Added", (a?.marketplaces ?? []).length,
+        kids.push(heading("Your marketplaces", (a?.marketplaces ?? []).length,
           link("market-update-all", this.busy["claude:mk:update"] ?? "Update all", (cx) => {
             if (!this.busy["claude:mk:update"]) this.act("claude:mk:update", "Updating…", "claude", ["plugin", "marketplace", "update"], cx, (cx) => { this.load("plugins", cx, true); this.load("skills", cx); });
           })));
@@ -704,9 +704,9 @@ export default class Extensions extends View {
         // Browse: the catalog, most installed first, searched by the script.
         const avail = mine ? a?.available ?? [] : [];
         if (!mine) kids.push(dim(`Browse and install ${LABEL[agent]}'s plugins with /plugins in ${LABEL[agent]}.`));
-        else kids.push(heading("In the marketplaces", null, this.loading.plugins ? div().text_color(t.dim).child(q ? "Searching…" : "Loading…") : null));
+        else kids.push(heading("Plugins you can add", null, this.loading.plugins ? div().text_color(t.dim).child(q ? "Searching…" : "Loading…") : null));
         if (mine && avail.length && a?.total != null) kids.push(h_flex().px(8).pb(4).gap(8).items_center().text_size(11.5).text_color(t.dim)
-          .child(div().child(`Showing ${thousands(avail.length)} of ${thousands(a.total)}${q ? "" : ", most installed first"}`))
+          .child(div().child(`${thousands(avail.length)} of ${thousands(a.total)}${q ? "" : " · most popular first"}`))
           .when(a.total > avail.length, (el) => el.child(link("catalog-more-top", "Show more", (cx) => { this.limit = avail.length + PAGE; this.load("plugins", cx); }))));
         if (mine && !avail.length) kids.push(dim(q ? "No plugin in the marketplaces matches" : "Nothing more to install"));
         for (const p of avail) {
@@ -733,7 +733,7 @@ export default class Extensions extends View {
       const a = A("mcp");
       problems("mcp", a);
       const list = this.browse ? [] : (a?.servers ?? []).filter((s) => matches(q, s.name, s.target, s.note, s.source));
-      if (this.browse) kids.push(heading("Add an MCP server", null), dim("A server you run or reach by URL. Many come with plugins instead: Plugins says what each adds."));
+      if (this.browse) kids.push(heading("Add a server", null), dim("A URL, or the command that starts it."));
       if (!this.browse && a && !(a.servers ?? []).length) kids.push(dim("No MCP servers"));
       else if (!this.browse && !list.length && q) kids.push(dim("No server matches"));
       // Theme colours as the usage rows': green, amber, red; grey otherwise.
@@ -792,7 +792,7 @@ export default class Extensions extends View {
         .child(Input.new(this.srvName).h(28).px(9).rounded(7).bg(t.raised).text_size(12.5).text_color(t.foreground))
         .child(Input.new(this.srvTarget).h(28).px(9).rounded(7).bg(t.raised).text_size(12.5).text_color(t.foreground))
         .child(div().text_size(11).line_height("15px").whitespace_normal().text_color(t.dim)
-          .child("A URL (https://…) adds a server over HTTP; anything else is the command that starts it. Enter adds it, Esc cancels."))
+          .child("Enter adds it · Esc cancels"))
         .child(h_flex().gap(5)
           .child(button("server-add-go", "Add", (cx) => this.addServer(cx), { busy: this.busy[addKey], strong: true }))
           .child(button("server-add-cancel", "Cancel", () => { this.adding = null; delete this.fail[addKey]; }))));
