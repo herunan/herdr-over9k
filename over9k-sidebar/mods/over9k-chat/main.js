@@ -202,12 +202,20 @@ export default class Chat extends View {
     // Superwhisper on this Mac: the reply box gets a mic.
     if (window()?.platform === "macos")
       exec("test", ["-d", "/Applications/superwhisper.app"]).then((r) => { this.whisper = r?.code === 0; cx.notify(); }).catch(() => null);
+    // Which side's key is down (Herdr says Cmd, not which Cmd): side.c, built once
+    // into ~/.cache/over9k (fast enough for a tap), else side.py.
+    if (window()?.platform === "macos") {
+      const bin = `${home()}/.cache/over9k/side`;
+      exec("sh", ["-c", '[ -x "$1" ] || { mkdir -p "$(dirname "$1")" && cc -O2 "$2" -framework ApplicationServices -o "$1"; } 2>/dev/null', "sh", bin, `${DIR()}/side.c`])
+        .then((r) => { this.sideCmd = r?.code === 0 ? [bin] : null; }).catch(() => null);
+    }
     // Superwhisper's push-to-talk key, as it stores it (a macOS keycode): which
     // modifier lights the mic while held. Herdr can't tell left from right.
     if (window()?.platform === "macos")
       exec("defaults", ["read", "com.superduper.superwhisper", "KeyboardShortcuts_pushToTalk"]).then((r) => {
         const code = +(/"carbonKeyCode\\?"\s*:\s*(\d+)/.exec(r?.stdout ?? "")?.[1] ?? NaN);
         this.talkKey = { 54: "platform", 55: "platform", 58: "alt", 61: "alt", 59: "control", 62: "control", 56: "shift", 60: "shift", 63: "function" }[code] ?? null;
+        this.talkCode = code;
       }).catch(() => null);
     this.refresh(cx);
     cx.timer.every(1500, (cx) => this.tick(cx));
@@ -443,6 +451,15 @@ export default class Chat extends View {
     if (this.recording === "mic" && this.micAt && Date.now() - this.micAt > HOLD) { this.recording = false; this.whisperToggle(); cx.notify(); }
     this.micAt = 0;
   }
+  // Whether the key down is Superwhisper's exact one (its side): true when that
+  // can't be known (no helper, or a key without sides).
+  whichSide() {
+    if (![54, 55, 61, 58, 62, 59, 60, 56].includes(this.talkCode)) return Promise.resolve(true);
+    const [cmd, args] = this.sideCmd ? [this.sideCmd[0], [String(this.talkCode)]] : null ?? [null, null];
+    const run = cmd ? exec(cmd, args) : python(["-I", `${DIR()}/side.py`, String(this.talkCode)]);
+    return run.then((r) => (r?.stdout ?? "").trim() === "1", () => true);
+  }
+
   // Superwhisper's own push-to-talk (here right Cmd, held): the mic shows it
   // recording while Cmd is held on its own past a moment (not Cmd+C and the like).
   modifiers(e, cx) {
@@ -452,18 +469,26 @@ export default class Chat extends View {
     const k = this.talkKey, m = e.modifiers ?? {};
     const cmd = Boolean(k) && m[k] && ["platform", "alt", "control", "shift", "function"].every((x) => x === k || !m[x]);
     // As Superwhisper takes its key: a tap starts recording and the next tap stops
-    // it; a hold records while held. With another key in between (Cmd+C), nothing.
+    // it; a hold records while held. With another key in between (Cmd+C), or the
+    // other side's key (left Cmd when it's right Cmd), nothing.
     if (cmd && !this.cmdAt) {
       this.cmdAt = Date.now();
       this.cmdUsed = false;
       const n = this.cmdAt;
-      cx.timer.after(HOLD, (cx) => { if (this.cmdAt === n && !this.cmdUsed && !this.recording) { this.recording = "key"; cx.notify(); } });
+      this.sideOk = this.whichSide();
+      cx.timer.after(HOLD, (cx) => this.sideOk.then((ok) => {
+        if (ok && this.cmdAt === n && !this.cmdUsed && !this.recording) { this.recording = "key"; cx.notify(); }
+      }));
     } else if (!cmd && this.cmdAt) {
       const tap = Date.now() - this.cmdAt < HOLD && !this.cmdUsed;
       this.cmdAt = 0;
-      if (this.recording === "key") this.recording = false; // a hold ends
-      else if (tap) this.recording = this.recording === "tap" ? false : "tap"; // a tap toggles
-      cx.notify();
+      const side = this.sideOk ?? Promise.resolve(true);
+      cx.spawn(async (cx) => {
+        const ok = await side;
+        if (this.recording === "key") this.recording = false; // a hold ends
+        else if (tap && ok) this.recording = this.recording === "tap" ? false : "tap"; // a tap toggles
+        cx.notify();
+      });
     }
   }
 
