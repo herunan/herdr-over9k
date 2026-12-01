@@ -477,7 +477,7 @@ export default class Chat extends View {
       const n = this.cmdAt;
       this.sideOk = this.whichSide();
       cx.timer.after(HOLD, (cx) => this.sideOk.then((ok) => {
-        if (ok && this.cmdAt === n && !this.cmdUsed && !this.recording) { this.recording = "key"; cx.notify(); }
+        if (ok && this.cmdAt === n && !this.cmdUsed && !this.recording) { this.recording = "key"; this.toggledAt = Date.now(); cx.notify(); }
       }));
     } else if (!cmd && this.cmdAt) {
       const tap = Date.now() - this.cmdAt < HOLD && !this.cmdUsed;
@@ -486,7 +486,12 @@ export default class Chat extends View {
       cx.spawn(async (cx) => {
         const ok = await side;
         if (this.recording === "key") this.recording = false; // a hold ends
-        else if (tap && ok) this.recording = this.recording === "tap" ? false : "tap"; // a tap toggles
+        // A tap toggles, but not within a second of the last start or stop:
+        // Superwhisper ignores those too.
+        else if (tap && ok && Date.now() - (this.toggledAt ?? 0) >= 1000) {
+          this.recording = this.recording === "tap" ? false : "tap";
+          this.toggledAt = Date.now();
+        }
         cx.notify();
       });
     }
