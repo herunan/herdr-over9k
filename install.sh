@@ -139,7 +139,9 @@ mkdir -p "$mods_dir" "$home_dir/layouts"
 if [ "$layout" = yes ]; then
   root=$(cd "$(dirname "$0")" && pwd -P) commit="" branch=""
   version=$(head -n 1 "$root/VERSION" 2>/dev/null | tr -d '[:space:]' || true)
-  if command -v git >/dev/null 2>&1 && [ "$(cd "$(git -C "$root" rev-parse --show-toplevel 2>/dev/null)" 2>/dev/null && pwd -P)" = "$root" ]; then
+  # Git's own answer (top of a work tree: an empty prefix), not a path compare:
+  # macOS paths are case-insensitive, so ~/Code and git's ~/code never matched.
+  if command -v git >/dev/null 2>&1 && [ "$(git -C "$root" rev-parse --is-inside-work-tree 2>/dev/null)" = true ] && [ -z "$(git -C "$root" rev-parse --show-prefix 2>/dev/null)" ]; then
     commit=$(git -C "$root" rev-parse HEAD 2>/dev/null || true)
     branch=$(git -C "$root" symbolic-ref --short -q HEAD 2>/dev/null || true)
   fi
