@@ -828,7 +828,7 @@ export default class Extensions extends View {
           .child(link(`hint-refresh-${key}`, "Refresh", (cx) => this.load("mcp", cx), t.accent)));
         if (this.fail[key]) kids.push(failLine(key));
       }
-      if (this.browse) { kids.push(heading("New server", null)); addServerForm(); }
+      if (this.browse) addServerForm();
     }
     this.rows = rows;
     this.rowKid = rowKid;
