@@ -283,22 +283,30 @@ export default class Chat extends View {
         this.mirrorFromCli(cx);
         if (!a) { this.note = this.screen ? "" : "This session has ended"; cx.notify(); return; }
         try { this.info = JSON.parse(await readTextFile(`${home()}/.cache/over9k/agents/${this.terminal}.json`) ?? "null"); } catch { this.info = null; }
+        // The header's context and cache: a redraw when the sidebar's facts change,
+        // and each minute the cache's countdown moves (or it runs out).
+        const facts = JSON.stringify([this.info, this.info?.cacheUntil ? left(new Date(this.info.cacheUntil * 1000).toISOString()) : left(this.meta?.cache_until)]);
+        const factsChanged = facts !== this.facts;
+        this.facts = facts;
         // Superwhisper running (the mic shows, and follows its key, only then).
         if (this.whisper) {
           const up = (await exec("pgrep", ["-x", "superwhisper"]).catch(() => null))?.code === 0;
           if (up !== this.whisperUp) { this.whisperUp = up; if (!up && this.recording) this.recording = false; cx.notify(); }
         }
         const cwd = panes().find((p) => p.terminal === this.terminal)?.cwd;
-        const path = this.path ?? await locate(h, this.terminal, cwd);
+        // A new conversation in this terminal (/clear, /resume): the sidebar names
+        // its transcript; the chat moves to it rather than keep reading the old one.
+        const fresh = this.info?.transcript;
+        const path = (fresh && fresh !== this.path ? fresh : null) ?? this.path ?? await locate(h, this.terminal, cwd);
         if (!path) { this.unsupported = true; this.note = ""; cx.notify(); return; }
         const media = MEDIA();
-        const r = await python(["-I", `${DIR()}/chat.py`, h, path, this.path && this.size != null ? `${this.path}\t${this.size}` : "", "300", media, "mods/over9k-chat-media/"]).catch(() => null);
+        const r = await python(["-I", `${DIR()}/chat.py`, h, path, path === this.path && this.size != null ? `${this.path}\t${this.size}` : "", "300", media, "mods/over9k-chat-media/"]).catch(() => null);
         let got = null;
         try { got = JSON.parse(r?.stdout ?? ""); } catch {}
         // Nothing new in the conversation: a redraw only if the screen changed (the
         // live line, a question, the mode), or the agent's state did.
         const st = `${this.agent()?.status}`;
-        if (got?.same) { if (screenChanged || st !== this.lastStatus || this.unsupported) cx.notify(); this.lastStatus = st; return; }
+        if (got?.same) { if (screenChanged || factsChanged || st !== this.lastStatus || this.unsupported) cx.notify(); this.lastStatus = st; return; }
         this.lastStatus = st;
         if (got?.error === "unsupported") { this.unsupported = true; this.note = ""; cx.notify(); return; }
         if (!Array.isArray(got?.messages)) { this.note = "Couldn't read this conversation"; cx.notify(); return; }
@@ -485,10 +493,11 @@ export default class Chat extends View {
       const side = this.sideOk ?? Promise.resolve(true);
       cx.spawn(async (cx) => {
         const ok = await side;
-        if (this.recording === "key") this.recording = false; // a hold ends
-        // A tap toggles, but not within a second of the last start or stop:
-        // Superwhisper ignores those too.
-        else if (tap && ok && Date.now() - (this.toggledAt ?? 0) >= 1000) {
+        if (this.recording === "key") { this.recording = false; this.toggledAt = Date.now(); } // a hold ends
+        // A tap toggles, but not too soon after the last change, as Superwhisper
+        // ignores those too: a stop within a second of starting, a start within
+        // half a second of stopping.
+        else if (tap && ok && Date.now() - (this.toggledAt ?? 0) >= (this.recording ? 1000 : 500)) {
           this.recording = this.recording === "tap" ? false : "tap";
           this.toggledAt = Date.now();
         }
@@ -958,12 +967,13 @@ export default class Chat extends View {
     const head = { model: "Model · also new sessions' default", effort: "Effort", mode: "Mode · new sessions start in the one you pick" }[field] ?? field;
     const left = field === "mode";
     // The list scrolls in a box that fits above the chip (the pane's height less
-    // the reply box), and keeps the wheel to itself.
+    // the reply box). The wheel is kept from the chat behind by the menu's frame,
+    // not the list: a wheel handler on the scrolling element itself swallows the
+    // wheel before it scrolls.
     // Kept well inside the space above the chip: taller, and the window's edge
     // would cut off its end instead of letting it scroll there.
     const room = Math.max(140, Math.min(380, (this.height ?? 700) - 300));
-    const items = v_flex().id(`menu-${field}-list`).h(Math.min(room, this.menuHeight(c, field))).min_h(0).overflow_y_scrollbar().gap(1).pb(2)
-      .on_scroll_wheel((_e, cx) => cx.stop_propagation())
+    const items = v_flex().id(`menu-${field}-list`).h(Math.min(room, this.menuHeight(c, showMore))).min_h(0).overflow_y_scrollbar().gap(1).pb(2)
       .children(main.map((o) => row(`opt-${field}-${o[0]}`, o[1], o[2], isNow(o), (cx) => this.change(field, o[0], cx))))
       .when(more.length > 0, (el) => el
         .child(h_flex().id(`more-${field}`).px(8).py(5).gap(6).items_center().rounded(6).cursor_pointer().text_size(12.5).text_color(t.muted)
@@ -981,10 +991,12 @@ export default class Chat extends View {
   }
 
   // How tall a menu's rows are all together (so a short list isn't padded out).
-  menuHeight(c, field) {
-    const rows = c.options.filter((o) => !o[3]).length + (c.options.some((o) => o[3]) ? 1 + (this.moreModels ? c.options.filter((o) => o[3]).length : 0) : 0);
-    const tall = c.options.some((o) => o[2]) ? 44 : 30;
-    return rows * (tall + 1) + (c.toggle ? 7 + 45 : 0) + 4;
+  // "More models" counts open when it shows open (the model in use is in it), and a
+  // row without a line under it (Mythos) is shorter: otherwise the list's end is cut.
+  menuHeight(c, showMore) {
+    const more = c.options.filter((o) => o[3]);
+    const shown = [...c.options.filter((o) => !o[3]), ...(showMore ? more : [])];
+    return shown.reduce((h, o) => h + (o[2] ? 44 : 30) + 1, 0) + (more.length ? 31 : 0) + (c.toggle ? 7 + 45 : 0) + 4;
   }
 
   // A switch beside a detail's choices (Ultracode beside effort): its command for on or off.
@@ -1056,15 +1068,16 @@ export default class Chat extends View {
 
   slashMenu(t) {
     const list = this.matches();
-    return v_flex().id("slash-menu").mb(8).on_scroll_wheel((_e, cx) => cx.stop_propagation()).w(Math.min(720, Math.max(360, (this.width ?? 800) - 60))).max_h(320).overflow_y_scrollbar().p(4).gap(1)
-      .rounded(12).bg(solid(t.popover ?? t.raised)).border_1().border_color(t.border).shadow_lg()
-      .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
-      .children(list.map((c, i) => h_flex().id(`slash-${i}`).px(10).py(5).gap(10).items_center().rounded(7).cursor_pointer()
+    // The frame keeps the wheel from the chat behind; the list inside scrolls.
+    return div().id("slash-frame").mb(8).w(Math.min(720, Math.max(360, (this.width ?? 800) - 60)))
+      .rounded(12).bg(solid(t.popover ?? t.raised)).border_1().border_color(t.border).shadow_lg().overflow_hidden()
+      .on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_scroll_wheel((_e, cx) => cx.stop_propagation())
+      .child(v_flex().id("slash-menu").max_h(320).overflow_y_scrollbar().p(4).gap(1).children(list.map((c, i) => h_flex().id(`slash-${i}`).px(10).py(5).gap(10).items_center().rounded(7).cursor_pointer()
         .when(i === this.slashAt, (el) => el.bg(t.hover)).hover((x) => x.bg(t.hover))
         .on_click((_e, cx) => this.complete(c, cx))
         .child(div().flex_none().max_w(260).truncate().text_size(13).font_family(this.mono()).child(c.label))
         .child(div().flex_1().min_w(0).truncate().text_size(12).text_color(t.dim).child(c.description))
-        .child(div().flex_none().text_size(11).text_color(t.dim).child(c.source))));
+        .child(div().flex_none().text_size(11).text_color(t.dim).child(c.source)))));
   }
 
   render(cx) {
