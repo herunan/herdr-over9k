@@ -343,6 +343,7 @@ export default class Extensions extends View {
   // A plugin changed: its list and the skills again (a plugin brings skills),
   // MCP next time it shows (one may bring servers), and the restart notice.
   openBrowse(tab) {
+    setShared("over9k-extensions.browseTab", { tab, at: Date.now() });
     openOverlay({ mod: "over9k-extensions", kind: "dialog", width: 0.62, height: 0.8, props: { browse: tab } });
   }
 
@@ -467,6 +468,13 @@ export default class Extensions extends View {
   render(cx) {
     const t = theme();
     this.track(cx);
+    // Herdr may hand a reopened Browse window this same copy, props and all: the
+    // tab each opening asks for comes through shared state instead.
+    const ask = this.browse ? shared("over9k-extensions.browseTab") : null;
+    if (ask && ask.at !== this.openedAt) {
+      this.openedAt = ask.at;
+      if (BROWSE_TABS.includes(ask.tab) && ask.tab !== this.tab) this.setTab(ask.tab, cx);
+    }
     const { agent, both, missing } = this.agentNow();
     const root = v_flex().id("over9k-extensions").track_focus(this.handle).size_full().min_h(0).rounded(10).overflow_hidden()
       .bg(t.background).border_1().border_color(t.border).text_color(t.foreground).text_size(13)
@@ -476,7 +484,14 @@ export default class Extensions extends View {
     // Badges, names and versions give way on a narrow panel: they shrink and cut off.
     const badge = (text, color = t.muted) => div().flex_shrink(1).min_w(0).max_w(140).truncate().px(5).py(1).rounded(4).border_1().border_color(t.border).text_size(10).text_color(color).child(text);
     // The line under a heading in Browse: the heading's size and colour.
-    const sub = (text) => div().px(8).pb(4).text_size(11).line_height("15px").text_color(t.dim).whitespace_normal().child(text);
+    const sub = (text) => div().px(8).pb(6).text_size(12).line_height("16px").text_color(t.dim).whitespace_normal().child(text);
+    // In Browse, what you have comes first, folded: "Installed 24 ▸" opens it.
+    this.unfold ??= {};
+    const showMine = (kind) => !this.browse || Boolean(this.unfold[kind]);
+    const fold = (kind, label, n) => h_flex().id(`fold-${kind}`).h(30).flex_none().mt(6).px(8).gap(7).items_center().rounded(6).cursor_pointer()
+      .text_size(12.5).font_medium().text_color(t.muted).hover((x) => x.text_color(t.foreground))
+      .on_click((_e, cx) => { this.unfold[kind] = !this.unfold[kind]; cx.notify(); })
+      .child(div().child(this.unfold[kind] ? "▾" : "▸")).child(div().child(label)).child(div().text_color(t.muted).child(String(n)));
     const dim = (text, color = t.dim) => div().px(8).py(6).text_size(12).text_color(color).whitespace_normal().child(text);
     const iconButton = (id, icon, tip, fn, size = 14) => div().id(id).size(26).flex_none().flex().items_center().justify_center().rounded(6).cursor_pointer()
       .text_color(t.dim).hover((s) => s.bg(t.hover).text_color(t.foreground)).tooltip(tip)
@@ -510,7 +525,9 @@ export default class Extensions extends View {
         .child(close(`fail-x-${key}`, () => { delete this.fail[key]; }));
     };
     // A section heading inside a list, as the To-do panel's Done.
-    const heading = (label, n, right = null) => h_flex().h(26).flex_none().mt(6).px(8).gap(7).items_center().text_size(11).text_color(t.dim)
+    // Headings: small in the panel; in Browse, where they lead each part, bigger.
+    const heading = (label, n, right = null) => h_flex().h(this.browse ? 30 : 26).flex_none().mt(this.browse ? 10 : 6).px(8).gap(7).items_center()
+      .text_size(this.browse ? 12.5 : 11).text_color(this.browse ? t.muted : t.dim).when(Boolean(this.browse), (el) => el.font_medium())
       .child(div().child(label)).when(n != null, (el) => el.child(div().text_color(t.muted).child(String(n))))
       .child(div().flex_1()).when(Boolean(right), (el) => el.child(right));
     const twoLines = (text) => div().text_size(11.5).line_height("16px").max_h(32).overflow_hidden().whitespace_normal().text_color(t.muted).child(text);
@@ -571,7 +588,8 @@ export default class Extensions extends View {
       problems("skills", a);
       const list = (a?.skills ?? []).filter((s) => matches(q, s.name, s.description, s.from));
       const catalog = a?.catalog ?? [];
-      if (!this.browse) {
+      if (this.browse) kids.push(fold("skills", "Installed", (a?.skills ?? []).length));
+      if (showMine("skills")) {
       if (a && !(a.skills ?? []).length) kids.push(dim("No skills yet"));
       else if (!list.length && q) kids.push(dim("No skill matches"));
       for (const s of list) {
@@ -600,8 +618,8 @@ export default class Extensions extends View {
       if (this.browse && agent !== "claude") kids.push(dim(`Browse ${LABEL[agent]}'s skills with /skills in ${LABEL[agent]}.`));
       if (this.browse && agent === "claude") {
         const found = catalog.filter((s) => matches(q, s.name, s.description, s.plugin, s.pluginDescription));
-        kids.push(heading("Skills you can add", catalog.length));
-        kids.push(sub("Install adds the plugin it comes in. Plugins have more."));
+        kids.push(heading("Add skills", catalog.length));
+        kids.push(sub("Each comes in a plugin. Install adds it."));
         if (!found.length) kids.push(dim(q ? "No skill in the marketplaces matches" : "Nothing more to add"));
         for (const s of found) {
           const key = `${agent}:c:${s.path}`, i = reg(key, (cx) => this.read(s, cx)), pk = `${agent}:a:${s.plugin}`;
@@ -626,7 +644,7 @@ export default class Extensions extends View {
         kids.push(heading("Add a marketplace", null));
         kids.push(v_flex().px(8).pb(6).gap(4)
           .child(Input.new(this.market).h(28).px(9).rounded(7).bg(t.raised).text_size(12.5).text_color(t.foreground))
-          .child(div().text_size(11).line_height("15px").text_color(t.dim).child(this.busy["claude:mk:add"] ?? "A GitHub owner/repo, a URL or a folder · Enter adds it")));
+          .child(div().text_size(12).line_height("16px").text_color(t.dim).child(this.busy["claude:mk:add"] ?? "A GitHub owner/repo, a URL or a folder · Enter adds it")));
         for (const key of Object.keys(this.fail).filter((k) => k === "claude:mk:add")) kids.push(failLine(key));
         const sugg = SUGGESTED.filter((x) => !have.has(x.repo.toLowerCase()) && matches(q, x.repo, x.about));
         if (sugg.length) {
@@ -670,8 +688,9 @@ export default class Extensions extends View {
       if (!a && agent === "codex") kids.push(dim("Over9k can't list Codex's plugins yet"));
       else {
         problems("plugins", a);
-        if (!this.browse) {
-        if (this.notice) kids.push(h_flex().id("plugin-notice").mx(0).my(4).px(10).py(6).gap(8).items_center().rounded(8)
+        if (this.browse) kids.push(fold("plugins", "Installed", (a?.installed ?? []).length));
+        if (showMine("plugins")) {
+        if (this.notice && !this.browse) kids.push(h_flex().id("plugin-notice").mx(0).my(4).px(10).py(6).gap(8).items_center().rounded(8)
           .bg(wash(t.accent, "1f") ?? t.raised).text_size(12).text_color(t.foreground)
           .child(div().flex_1().min_w(0).whitespace_normal().child("Restart running agents, or run /reload-plugins in them, to pick this up."))
           .child(close("notice-x", () => { this.notice = false; })));
@@ -714,10 +733,10 @@ export default class Extensions extends View {
         // Browse: the catalog, most installed first, searched by the script.
         const avail = mine ? a?.available ?? [] : [];
         if (!mine) kids.push(dim(`Browse and install ${LABEL[agent]}'s plugins with /plugins in ${LABEL[agent]}.`));
-        else kids.push(heading("Plugins you can add", null, this.loading.plugins ? div().text_color(t.dim).child(q ? "Searching…" : "Loading…") : null));
+        else kids.push(heading("Add plugins", null, this.loading.plugins ? div().text_color(t.dim).child(q ? "Searching…" : "Loading…") : null));
         if (mine && !avail.length && this.loading.plugins) kids.push(sub(q ? "Searching…" : "Loading plugins…"));
-        if (mine && avail.length && a?.total != null) kids.push(h_flex().px(8).pb(4).gap(8).items_center().text_size(11).text_color(t.dim)
-          .child(div().child(`${thousands(avail.length)} of ${thousands(a.total)}${q ? "" : " · most popular first"}`))
+        if (mine && avail.length && a?.total != null) kids.push(h_flex().px(8).pb(6).gap(8).items_center().text_size(12).text_color(t.dim)
+          .child(div().child(`${thousands(avail.length)} of ${thousands(a.total)}${q ? "" : " · most installed first"}`))
           .when(a.total > avail.length, (el) => el.child(link("catalog-more-top", "Show more", (cx) => { this.limit = avail.length + PAGE; this.load("plugins", cx); }))));
         if (mine && !avail.length && !this.loading.plugins) kids.push(dim(q ? "No plugin in the marketplaces matches" : "Nothing more to install"));
         for (const p of avail) {
@@ -743,10 +762,29 @@ export default class Extensions extends View {
     } else if (this.tab === "mcp" && !waiting("mcp")) {
       const a = A("mcp");
       problems("mcp", a);
-      const list = this.browse ? [] : (a?.servers ?? []).filter((s) => matches(q, s.name, s.target, s.note, s.source));
-      if (this.browse) kids.push(heading("Add a server", null), sub("A URL, or the command that starts it."));
-      if (!this.browse && a && !(a.servers ?? []).length) kids.push(dim("No MCP servers"));
-      else if (!this.browse && !list.length && q) kids.push(dim("No server matches"));
+      // Adding a server: in the panel, a "+ Add server" line atop the list; in
+      // Browse, its own part, open.
+      const addServerForm = () => {
+      // + Add server: a name, and a URL or the command that starts it.
+        const addKey = `${agent}:m:add`;
+        if (this.adding !== "server") kids.push(h_flex().mt(6).px(4).child(link("server-add", "+ Add server", () => { this.adding = "server"; this.srvName.focus(); })));
+        else kids.push(v_flex().mt(6).mx(0).p(8).gap(5).rounded(8).border_1().border_color(t.border)
+          .child(div().text_size(11).text_color(t.dim).child(`New MCP server for ${LABEL[agent]}`))
+          .child(Input.new(this.srvName).h(28).px(9).rounded(7).bg(t.raised).text_size(12.5).text_color(t.foreground))
+          .child(Input.new(this.srvTarget).h(28).px(9).rounded(7).bg(t.raised).text_size(12.5).text_color(t.foreground))
+          .child(div().text_size(11).line_height("15px").whitespace_normal().text_color(t.dim)
+            .child("Enter adds it · Esc cancels"))
+          .child(h_flex().gap(5)
+            .child(button("server-add-go", "Add", (cx) => this.addServer(cx), { busy: this.busy[addKey], strong: true }))
+            .child(button("server-add-cancel", "Cancel", () => { this.adding = null; delete this.fail[addKey]; }))));
+  
+        if (this.fail[addKey]) kids.push(failLine(addKey));
+      };
+      if (!this.browse) addServerForm();
+      const list = !showMine("mcp") ? [] : (a?.servers ?? []).filter((s) => matches(q, s.name, s.target, s.note, s.source));
+      if (this.browse) kids.push(fold("mcp", "Your servers", (a?.servers ?? []).length));
+      if (showMine("mcp") && a && !(a.servers ?? []).length) kids.push(dim("No MCP servers"));
+      else if (showMine("mcp") && !list.length && q) kids.push(dim("No server matches"));
       // Theme colours as the usage rows': green, amber, red; grey otherwise.
       const dot = { connected: t.ansi2, "needs-auth": t.ansi3, failed: t.ansi1 };
       for (const s of list) {
@@ -794,21 +832,7 @@ export default class Extensions extends View {
           .child(link(`hint-refresh-${key}`, "Refresh", (cx) => this.load("mcp", cx), t.accent)));
         if (this.fail[key]) kids.push(failLine(key));
       }
-      // + Add server: a name, and a URL or the command that starts it.
-      const addKey = `${agent}:m:add`;
-      if (!this.browse) {}
-      else if (this.adding !== "server") kids.push(h_flex().mt(6).px(4).child(link("server-add", "+ Add server", () => { this.adding = "server"; this.srvName.focus(); })));
-      else kids.push(v_flex().mt(6).mx(0).p(8).gap(5).rounded(8).border_1().border_color(t.border)
-        .child(div().text_size(11).text_color(t.dim).child(`New MCP server for ${LABEL[agent]}`))
-        .child(Input.new(this.srvName).h(28).px(9).rounded(7).bg(t.raised).text_size(12.5).text_color(t.foreground))
-        .child(Input.new(this.srvTarget).h(28).px(9).rounded(7).bg(t.raised).text_size(12.5).text_color(t.foreground))
-        .child(div().text_size(11).line_height("15px").whitespace_normal().text_color(t.dim)
-          .child("Enter adds it · Esc cancels"))
-        .child(h_flex().gap(5)
-          .child(button("server-add-go", "Add", (cx) => this.addServer(cx), { busy: this.busy[addKey], strong: true }))
-          .child(button("server-add-cancel", "Cancel", () => { this.adding = null; delete this.fail[addKey]; }))));
-
-      if (this.fail[addKey]) kids.push(failLine(addKey));
+      if (this.browse) { kids.push(heading("Add a server", null), sub("Paste a URL, or the command that starts it.")); addServerForm(); }
     }
     this.rows = rows;
     this.rowKid = rowKid;
