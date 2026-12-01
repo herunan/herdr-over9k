@@ -149,8 +149,12 @@ export default class Extensions extends View {
     if (!checking() && !this.browse) cx.spawn(async (cx) => {
       for (;;) {
         const c = await nextCommand();
+        // "browse [tab]": the Browse window, on that tab.
+        const b = /^browse(?: (skills|plugins|mcp|markets))?$/.exec(c ?? "");
+        // (Only the copy on show: Herdr keeps more than one, and each would open one.)
+        if (b && this.shown()) this.openBrowse(b[1] ?? this.tab);
         const m = /^uninstall (claude|codex) (\S+)$/.exec(c ?? "");
-        if (m) this.act(`${m[1]}:p:${m[2]}`, "Removing…", m[1], ["plugin", "uninstall", m[2]], cx, (cx) => this.pluginChanged(cx));
+        if (m && this.shown()) this.act(`${m[1]}:p:${m[2]}`, "Removing…", m[1], ["plugin", "uninstall", m[2]], cx, (cx) => this.pluginChanged(cx));
         cx.notify();
       }
     });
@@ -338,6 +342,10 @@ export default class Extensions extends View {
 
   // A plugin changed: its list and the skills again (a plugin brings skills),
   // MCP next time it shows (one may bring servers), and the restart notice.
+  openBrowse(tab) {
+    openOverlay({ mod: "over9k-extensions", kind: "dialog", width: 0.62, height: 0.8, props: { browse: tab } });
+  }
+
   // Are you sure? Herdr's confirm dialog; yes runs "over9k-extensions.<what>",
   // which reaches this copy's command loop (init).
   confirm(title, detail, what) {
@@ -467,6 +475,8 @@ export default class Extensions extends View {
     // Small pieces, in the To-do and Timeline panels' sizes.
     // Badges, names and versions give way on a narrow panel: they shrink and cut off.
     const badge = (text, color = t.muted) => div().flex_shrink(1).min_w(0).max_w(140).truncate().px(5).py(1).rounded(4).border_1().border_color(t.border).text_size(10).text_color(color).child(text);
+    // The line under a heading in Browse: the heading's size and colour.
+    const sub = (text) => div().px(8).pb(4).text_size(11).line_height("15px").text_color(t.dim).whitespace_normal().child(text);
     const dim = (text, color = t.dim) => div().px(8).py(6).text_size(12).text_color(color).whitespace_normal().child(text);
     const iconButton = (id, icon, tip, fn, size = 14) => div().id(id).size(26).flex_none().flex().items_center().justify_center().rounded(6).cursor_pointer()
       .text_color(t.dim).hover((s) => s.bg(t.hover).text_color(t.foreground)).tooltip(tip)
@@ -591,7 +601,7 @@ export default class Extensions extends View {
       if (this.browse && agent === "claude") {
         const found = catalog.filter((s) => matches(q, s.name, s.description, s.plugin, s.pluginDescription));
         kids.push(heading("Skills you can add", catalog.length));
-        kids.push(dim("Install adds the plugin it comes in. Plugins have more."));
+        kids.push(sub("Install adds the plugin it comes in. Plugins have more."));
         if (!found.length) kids.push(dim(q ? "No skill in the marketplaces matches" : "Nothing more to add"));
         for (const s of found) {
           const key = `${agent}:c:${s.path}`, i = reg(key, (cx) => this.read(s, cx)), pk = `${agent}:a:${s.plugin}`;
@@ -616,7 +626,7 @@ export default class Extensions extends View {
         kids.push(heading("Add a marketplace", null));
         kids.push(v_flex().px(8).pb(6).gap(4)
           .child(Input.new(this.market).h(28).px(9).rounded(7).bg(t.raised).text_size(12.5).text_color(t.foreground))
-          .child(div().text_size(11).text_color(t.dim).child(this.busy["claude:mk:add"] ?? "A GitHub owner/repo, a URL or a folder · Enter adds it")));
+          .child(div().text_size(11).line_height("15px").text_color(t.dim).child(this.busy["claude:mk:add"] ?? "A GitHub owner/repo, a URL or a folder · Enter adds it")));
         for (const key of Object.keys(this.fail).filter((k) => k === "claude:mk:add")) kids.push(failLine(key));
         const sugg = SUGGESTED.filter((x) => !have.has(x.repo.toLowerCase()) && matches(q, x.repo, x.about));
         if (sugg.length) {
@@ -705,10 +715,11 @@ export default class Extensions extends View {
         const avail = mine ? a?.available ?? [] : [];
         if (!mine) kids.push(dim(`Browse and install ${LABEL[agent]}'s plugins with /plugins in ${LABEL[agent]}.`));
         else kids.push(heading("Plugins you can add", null, this.loading.plugins ? div().text_color(t.dim).child(q ? "Searching…" : "Loading…") : null));
-        if (mine && avail.length && a?.total != null) kids.push(h_flex().px(8).pb(4).gap(8).items_center().text_size(11.5).text_color(t.dim)
+        if (mine && !avail.length && this.loading.plugins) kids.push(sub(q ? "Searching…" : "Loading plugins…"));
+        if (mine && avail.length && a?.total != null) kids.push(h_flex().px(8).pb(4).gap(8).items_center().text_size(11).text_color(t.dim)
           .child(div().child(`${thousands(avail.length)} of ${thousands(a.total)}${q ? "" : " · most popular first"}`))
           .when(a.total > avail.length, (el) => el.child(link("catalog-more-top", "Show more", (cx) => { this.limit = avail.length + PAGE; this.load("plugins", cx); }))));
-        if (mine && !avail.length) kids.push(dim(q ? "No plugin in the marketplaces matches" : "Nothing more to install"));
+        if (mine && !avail.length && !this.loading.plugins) kids.push(dim(q ? "No plugin in the marketplaces matches" : "Nothing more to install"));
         for (const p of avail) {
           const key = `${agent}:a:${p.id}`, i = reg(key, toggle(key), true), on = this.open === key;
           const install = (cx) => this.act(key, "Installing…", agent, ["plugin", "install", p.id], cx, (cx) => this.pluginChanged(cx),
@@ -733,7 +744,7 @@ export default class Extensions extends View {
       const a = A("mcp");
       problems("mcp", a);
       const list = this.browse ? [] : (a?.servers ?? []).filter((s) => matches(q, s.name, s.target, s.note, s.source));
-      if (this.browse) kids.push(heading("Add a server", null), dim("A URL, or the command that starts it."));
+      if (this.browse) kids.push(heading("Add a server", null), sub("A URL, or the command that starts it."));
       if (!this.browse && a && !(a.servers ?? []).length) kids.push(dim("No MCP servers"));
       else if (!this.browse && !list.length && q) kids.push(dim("No server matches"));
       // Theme colours as the usage rows': green, amber, red; grey otherwise.
@@ -830,7 +841,7 @@ export default class Extensions extends View {
         .when(!this.browse && !missing, (el) => el.child(h_flex().id("ext-browse").h(22).px(7).gap(5).flex_none().items_center().rounded(5).cursor_pointer()
           .border_1().border_color(t.border).text_color(t.muted).text_size(11.5)
           .hover((s) => s.bg(t.hover).text_color(t.foreground))
-          .on_click(() => openOverlay({ mod: "over9k-extensions", kind: "dialog", width: 0.62, height: 0.8, props: { browse: this.tab } }))
+          .on_click(() => this.openBrowse(this.tab))
           .child(svg(`${ICON}/extensions.svg`).size(12)).child("Browse")))
         .child(iconButton("ext-refresh", svg(`${ICON}/refresh.svg`).size(14).when(anyLoading, (el) => el.spin(900)), anyLoading ? "Loading…" : "Refresh", (cx) => this.refresh(cx)))
         .when(Boolean(this.browse), (el) => el.child(iconButton("ext-close", svg("mods/pane/close.svg").size(13), "Close", () => closeOverlay(props()?.overlay)))))
