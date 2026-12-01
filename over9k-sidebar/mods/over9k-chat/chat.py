@@ -455,15 +455,37 @@ def read_claude_code(path):
         # Pictures pasted in the terminal are marked "[Image #1]" in the text; they show as pictures.
         if images:
             text = re.sub(r"\s*\[Image #\d+\]\s*", " ", text).strip()
-        # Files mentioned with @ (the chat's attachments, or typed): shown as attachments.
-        files = []
-        for mm in re.finditer(r"(?:^|\s)@(\S+)", text):
-            p = os.path.expanduser(mm.group(1))
-            p = p if os.path.isabs(p) else os.path.join(meta.get("cwd") or "", p)
-            if os.path.exists(p):
-                files.append(file_card(p))
-        if files:
-            text = re.sub(r"(?:^|\s)@(\S+)", lambda mm: "" if any(f["path"].endswith(mm.group(1).lstrip("~")) for f in files) else mm.group(0), text).strip()
+        # Files mentioned with @ (the chat's attachments, a file dropped on the
+        # terminal, or typed): shown as attachments, not as their path. A path may
+        # hold spaces ("Screenshot 2026-12-01 at 14.28.33.png"): the longest run of
+        # words that's a file is it. One that's gone since (a temporary screenshot)
+        # still shows, by its name.
+        files, spans = [], []
+        for mm in re.finditer(r"(?:^|(?<=\s))@(\S[^\n]*)", text):
+            words = mm.group(1).split(" ")
+            hit = None
+            for k in range(len(words), 0, -1):
+                cand = " ".join(words[:k]).rstrip(".,;:)")
+                p = os.path.expanduser(cand)
+                p = p if os.path.isabs(p) else os.path.join(meta.get("cwd") or "", p)
+                if os.path.exists(p):
+                    hit = (cand, p)
+                    break
+            if not hit:
+                # Gone: the longest run of words that looks like a file's path.
+                for k in range(min(len(words), 12), 0, -1):
+                    cand = " ".join(words[:k]).rstrip(".,;:)")
+                    if cand.startswith(("/", "~", "./")) and re.search(r"\.[A-Za-z0-9]{1,5}$", cand):
+                        hit = (cand, os.path.expanduser(cand))
+                        break
+            if hit:
+                card = file_card(hit[1])
+                card["missing"] = not os.path.exists(hit[1])
+                files.append(card)
+                spans.append((mm.start(), mm.start() + 1 + len(hit[0])))
+        for a0, b0 in reversed(spans):
+            text = text[:a0] + text[b0:]
+        text = re.sub(r"[ \t]+\n", "\n", re.sub(r"(?<=\S) {2,}(?=\S)", " ", text)).strip()
         msgs.append({"role": "user", "at": at, "text": text, "images": list(images), "files": files})
         cur = None
 

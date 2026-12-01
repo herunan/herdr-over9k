@@ -258,7 +258,9 @@ export default class Chat extends View {
         // The screen, every time: the live line, a question, the mode as it is now
         // (and the whole chat when chat.py can't read this harness).
         const r0 = await hc(["read", this.terminal]).catch(() => null);
+        const before = JSON.stringify(this.screen ? { ...this.screen, lines: undefined } : null);
         this.screen = r0?.code === 0 ? readScreen(r0.stdout) : null;
+        const screenChanged = before !== JSON.stringify(this.screen ? { ...this.screen, lines: undefined } : null);
         this.mirrorFromCli(cx);
         if (!a) { this.note = this.screen ? "" : "This session has ended"; cx.notify(); return; }
         try { this.info = JSON.parse(await readTextFile(`${home()}/.cache/over9k/agents/${this.terminal}.json`) ?? "null"); } catch { this.info = null; }
@@ -269,7 +271,11 @@ export default class Chat extends View {
         const r = await python(["-I", `${DIR()}/chat.py`, h, path, this.path && this.size != null ? `${this.path}\t${this.size}` : "", "300", media, "mods/over9k-chat-media/"]).catch(() => null);
         let got = null;
         try { got = JSON.parse(r?.stdout ?? ""); } catch {}
-        if (got?.same) { cx.notify(); return; }
+        // Nothing new in the conversation: a redraw only if the screen changed (the
+        // live line, a question, the mode), or the agent's state did.
+        const st = `${this.agent()?.status}`;
+        if (got?.same) { if (screenChanged || st !== this.lastStatus || this.unsupported) cx.notify(); this.lastStatus = st; return; }
+        this.lastStatus = st;
         if (got?.error === "unsupported") { this.unsupported = true; this.note = ""; cx.notify(); return; }
         if (!Array.isArray(got?.messages)) { this.note = "Couldn't read this conversation"; cx.notify(); return; }
         // A new conversation in the same terminal (/clear): start over.
@@ -354,7 +360,10 @@ export default class Chat extends View {
     if (`${this.slash}\t${this.mention}` !== was) this.slashAt = 0;
     if (this.slash != null) this.loadCommands(cx);
     if (this.mention != null) this.loadFiles(cx);
-    cx.notify();
+    // Typing itself needs no redraw (the box draws its own text): only a list
+    // opening, closing or filtering does.
+    if (`${this.slash}\t${this.mention}` !== was || this.slash != null || this.mention != null || this.typedEmpty !== !v) cx.notify();
+    this.typedEmpty = !v;
   }
 
   loadFiles(cx) {
@@ -1019,8 +1028,13 @@ export default class Chat extends View {
     const words = { working: "Working", blocked: "Needs you", done: "Done", idle: "Ready" }[status] ?? "";
     const color = { working: t.working, blocked: t.blocked, done: t.done }[status] ?? t.dim;
 
-    const rows = all.map((m, i) => (m.role === "user" ? this.user(m, i, t) : this.assistant(m, i, t, i === all.length - 1)));
-    if (this.earlier) rows.unshift(div().w_full().text_center().text_size(11.5).text_color(t.dim).child(`${this.earlier} earlier messages not shown`));
+    // The newest messages only (a long session is hundreds of them); more on asking.
+    const from = Math.max(0, all.length - (this.showCount ?? 80));
+    const rows = all.slice(from).map((m, k) => { const i = from + k; return m.role === "user" ? this.user(m, i, t) : this.assistant(m, i, t, i === all.length - 1); });
+    const hidden = from + (this.earlier ?? 0);
+    if (hidden) rows.unshift(div().id("show-earlier").w_full().text_center().text_size(11.5).text_color(t.dim)
+      .when(from > 0, (el) => el.cursor_pointer().hover((x) => x.text_color(t.foreground)).on_click((_e, cx) => { this.showCount = (this.showCount ?? 80) + 80; this.atEnd = false; cx.notify(); }))
+      .child(from > 0 ? `Show earlier messages (${hidden})` : `${hidden} earlier messages not shown`));
     if (this.unsupported && this.screen) rows.push(v_flex().gap(6)
       .child(div().text_size(12).text_color(t.dim).child(`Over9k can't read ${a?.program?.name ?? "this agent"}'s conversation yet: its screen`))
       .child(this.screenBox(this.screen.lines, t)));
