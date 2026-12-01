@@ -95,7 +95,8 @@ while [ "$off" -lt "$size" ]; do
       LC_ALL=C grep -o 'Successfully stopped task: [a-z0-9]*' "$chunk.f" | cut -d' ' -f4; } 2>/dev/null | sed 's/^/E /'
     LC_ALL=C grep -o '/[^ "\\<]*/tasks/[a-z0-9]*\.output' "$chunk.f" 2>/dev/null | tail -n 1 | sed 's|/[^/]*$||; s/^/O /'
     # On Windows it's C:\Users\…\tasks\x.output (each \ doubled, as JSON has it): kept as C:/Users/….
-    LC_ALL=C grep -o '[A-Za-z]:\\\\[^ "<]*\\\\tasks\\\\[a-z0-9]*\.output' "$chunk.f" 2>/dev/null | tail -n 1 | sed 's|\\\\*|/|g; s|/[^/]*$||; s/^/O /'
+    # Only there: elsewhere a transcript quoting such a path would point the output folder at it.
+    [ -x /usr/bin/cygpath ] && LC_ALL=C grep -o '[A-Za-z]:\\\\[^ "<]*\\\\tasks\\\\[a-z0-9]*\.output' "$chunk.f" 2>/dev/null | tail -n 1 | sed 's|\\\\*|/|g; s|/[^/]*$||; s/^/O /'
     LC_ALL=C grep -E '"name":"(Bash|Monitor|CronCreate|CronDelete|ScheduleWakeup)"|backgroundTaskId|"taskId":"|humanSchedule|scheduledFor' "$chunk.f" 2>/dev/null | jq -cR '
       def some: with_entries(select(.value != null));
       fromjson? | if .type == "assistant" then .message.content[]? | select(.type == "tool_use")
