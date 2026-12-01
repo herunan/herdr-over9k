@@ -36,7 +36,13 @@ const ICON = "mods/over9k-extensions";
 const CHROME = "mods/workspace-chrome";
 const LABEL = { claude: "Claude Code", codex: "Codex" };
 const KINDS = ["skills", "plugins", "mcp"];
-const TITLE = { skills: "Skills", plugins: "Plugins", mcp: "MCP" };
+const TITLE = { skills: "Skills", plugins: "Plugins", mcp: "MCP", markets: "Marketplaces" };
+// The Browse window's tabs: the three lists, and the marketplaces they come from
+// (read with the plugins: its data is `plugins`').
+const BROWSE_TABS = ["skills", "plugins", "mcp", "markets"];
+const dataOf = (tab) => (tab === "markets" ? "plugins" : tab);
+// Worth adding, when it isn't yet: Anthropic's own collection of skills.
+const SUGGESTED = [{ repo: "anthropics/skills", about: "Anthropic's skills: documents, design, data and more" }];
 // How long each answer may take (the script has its own, shorter timeouts:
 // 60 s for `claude mcp list`, 180 s for a `do`).
 const TIMEOUT = { skills: 60000, plugins: 120000, mcp: 120000, do: 200000 };
@@ -105,10 +111,11 @@ export default class Extensions extends View {
     // more: the marketplaces, their skills and plugins, a new MCP server. The
     // panel lists what you have, with a Browse button that opens it.
     this.browse = props()?.browse ?? null;
-    if (this.browse) this.tab = KINDS.includes(this.browse) ? this.browse : "skills";
+    if (this.browse) this.tab = BROWSE_TABS.includes(this.browse) ? this.browse : "skills";
     else { try { this.tab = localStorage.getItem("extensions.tab") || "skills"; } catch { this.tab = "skills"; } }
-    if (!KINDS.includes(this.tab)) this.tab = "skills";
+    if (!(this.browse ? BROWSE_TABS : KINDS).includes(this.tab)) this.tab = "skills";
     if (this.browse === "mcp") this.adding = "server";
+    if (this.browse === "markets") this.adding = "market";
     this.pick = null; // the agent tab you clicked (null: the pane's)
     this.paneAgent = null; // the agent of the pane you're in
     this.data = {}; // kind -> the last good answer (kept on screen while reloading)
@@ -270,7 +277,9 @@ export default class Extensions extends View {
     if (!this.browse) { try { localStorage.setItem("extensions.tab", tab); } catch {} }
     if (this.browse && tab === "mcp" && !this.adding) this.adding = "server";
     this.leave();
-    if (this.stale[tab] || (!this.data[tab] && !this.loading[tab])) this.load(tab, cx);
+    if (this.browse && tab === "markets" && !this.adding) this.adding = "market";
+    const kind = dataOf(tab);
+    if (this.stale[kind] || (!this.data[kind] && !this.loading[kind])) this.load(kind, cx);
     else if (tab === "plugins" && this.query.trim() !== this.asked) this.askCatalog(cx);
   }
   setAgent(agent) {
@@ -577,6 +586,53 @@ export default class Extensions extends View {
         }
         if (a?.elsewhere) kids.push(dim(`${a.elsewhere} more plugins are hosted outside their marketplace: their skills show here once installed (Plugins › Browse).`));
       }
+    } else if (this.tab === "markets" && !waiting("plugins")) {
+      // Where plugins (and their skills) come from: add one, update or remove it.
+      const a = A("plugins"), mine = agent === "claude" && a?.manage !== false;
+      if (!mine) kids.push(dim(`Manage ${LABEL[agent]}'s marketplaces in ${LABEL[agent]} itself.`));
+      else {
+        const markets = (a?.marketplaces ?? []).filter((m) => matches(q, m.name, m.repo, m.source));
+        const have = new Set((a?.marketplaces ?? []).map((m) => (m.repo ?? "").toLowerCase()));
+        kids.push(heading("Add a marketplace", null));
+        kids.push(v_flex().px(8).pb(6).gap(4)
+          .child(Input.new(this.market).h(28).px(9).rounded(7).bg(t.raised).text_size(12.5).text_color(t.foreground))
+          .child(div().text_size(11).text_color(t.dim).child(this.busy["claude:mk:add"] ?? "owner/repo, a URL or a path · Enter adds it")));
+        for (const key of Object.keys(this.fail).filter((k) => k === "claude:mk:add")) kids.push(failLine(key));
+        const sugg = SUGGESTED.filter((x) => !have.has(x.repo.toLowerCase()) && matches(q, x.repo, x.about));
+        if (sugg.length) {
+          kids.push(heading("Suggested", null));
+          for (const x of sugg) {
+            const key = `claude:mk:s:${x.repo}`;
+            kids.push(h_flex().id(`sugg-${x.repo}`).px(8).py(6).gap(8).items_center().rounded(8)
+              .child(v_flex().flex_1().min_w(0).child(div().truncate().text_size(13).child(x.repo)).child(div().truncate().text_size(11.5).text_color(t.muted).child(x.about)))
+              .child(button(`sugg-add-${x.repo}`, "Add", (cx) => this.act(key, "Adding…", "claude", ["plugin", "marketplace", "add", x.repo], cx, (cx) => { this.load("plugins", cx, true); this.load("skills", cx); }), { busy: this.busy[key], strong: true })));
+            if (this.fail[key]) kids.push(failLine(key));
+          }
+        }
+        kids.push(heading("Added", (a?.marketplaces ?? []).length,
+          link("market-update-all", this.busy["claude:mk:update"] ?? "Update all", (cx) => {
+            if (!this.busy["claude:mk:update"]) this.act("claude:mk:update", "Updating…", "claude", ["plugin", "marketplace", "update"], cx, (cx) => { this.load("plugins", cx, true); this.load("skills", cx); });
+          })));
+        if (!markets.length) kids.push(dim(q ? "No marketplace matches" : "No marketplaces yet"));
+        for (const m of markets) {
+          const key = `claude:mk:${m.name}`;
+          const mine2 = (a?.installed ?? []).filter((p) => p.marketplace === m.name).length;
+          kids.push(h_flex().id(`mk-${m.name}`).px(8).py(6).gap(8).items_center().rounded(8).hover((x) => x.bg(t.hover))
+            .child(v_flex().flex_1().min_w(0)
+              .child(div().truncate().text_size(13).child(m.name))
+              .child(div().truncate().text_size(11.5).text_color(t.dim).child([m.repo ?? m.source, mine2 ? `${mine2} installed` : ""].filter(Boolean).join(" · "))))
+            .child(h_flex().flex_none().gap(0).items_center()
+              .child(this.miniIcon(t, `mku-${m.name}`, this.busy[key] === "Updating…" ? svg(`${ICON}/refresh.svg`).size(13).spin(900) : svg(`${ICON}/update.svg`).size(13), "Update",
+                (cx) => this.act(key, "Updating…", "claude", ["plugin", "marketplace", "update", m.name], cx, (cx) => { this.load("plugins", cx, true); this.load("skills", cx); })))
+              .child(this.miniIcon(t, `mkr-${m.name}`, svg(`${ICON}/uninstall.svg`).size(13), "Remove", () => { this.asking = key; }))));
+          if (this.asking === key) kids.push(h_flex().id(`ask-${key}`).mx(8).mb(4).px(10).py(7).gap(8).items_center().rounded(8)
+            .border_1().border_color(t.ansi1).text_size(12)
+            .child(div().flex_1().min_w(0).whitespace_normal().child(`Remove ${m.name}? Its plugins can't be installed or updated from it after.`))
+            .child(button(`ask-yes-${key}`, "Remove", (cx) => { this.asking = null; this.act(key, "Removing…", "claude", ["plugin", "marketplace", "remove", m.name], cx, (cx) => { this.load("plugins", cx, true); this.load("skills", cx); }); }, { tone: t.ansi1 }))
+            .child(button(`ask-no-${key}`, "Cancel", () => { this.asking = null; })));
+          if (this.fail[key]) kids.push(failLine(key));
+        }
+      }
     } else if (this.tab === "plugins" && !waiting("plugins")) {
       // `do` takes plugin commands for Claude Code only; Codex's come read-only
       // (manage: false), without its catalog, which takes minutes to list.
@@ -603,7 +659,9 @@ export default class Extensions extends View {
               // On or off, as a skill's: Claude Code's plugin enable / disable.
               // Update (an up arrow) and Uninstall (a package, minus), close together;
               // Uninstall asks first, under the row.
-              .when(mine, (el) => el.child(h_flex().flex_none().gap(0).items_center()
+              // Built-in plugins come with Claude Code: they update with it and can't be
+              // removed, so only their switch.
+              .when(mine && p.marketplace !== "builtin", (el) => el.child(h_flex().flex_none().gap(0).items_center()
                 .child(this.miniIcon(t, `upd-${key}`, this.busy[key] === "Updating…" ? svg(`${ICON}/refresh.svg`).size(13).spin(900) : svg(`${ICON}/update.svg`).size(13), "Update",
                   (cx) => this.act(key, "Updating…", agent, ["plugin", "update", p.id], cx, (cx) => this.pluginChanged(cx))))
                 .child(this.miniIcon(t, `rm-${key}`, svg(`${ICON}/uninstall.svg`).size(13), "Uninstall", () => { this.asking = key; }))))
@@ -627,31 +685,6 @@ export default class Extensions extends View {
         }
         }
         if (this.browse) {
-        // The marketplaces: × removes one (asking once more), + Add takes
-        // "owner/repo", a URL or a path, Update refreshes their catalogs.
-        if (mine) {
-          const markets = a?.marketplaces ?? [];
-          kids.push(h_flex().id("markets").mt(6).px(8).py(8).gap_x(4).gap_y(4).flex_wrap().items_center().border_t_1().border_color(t.border).text_size(11.5).text_color(t.dim)
-            .child(div().flex_none().child("Marketplaces:"))
-            .children(markets.map((m) => {
-              const key = `claude:mk:${m.name}`, armed = this.armed === key;
-              return h_flex().id(`market-${m.name}`).flex_none().gap(2).items_center().text_color(armed ? t.ansi1 : t.muted).tooltip(m.repo ?? m.source ?? m.name)
-                .child(div().child(this.busy[key] ?? (armed ? `Remove ${m.name}? Click ×` : m.name)))
-                .when(!this.busy[key], (el) => el.child(close(`market-x-${m.name}`, (cx) => {
-                  if (!armed) return this.arm(key, cx);
-                  this.act(key, "Removing…", "claude", ["plugin", "marketplace", "remove", m.name], cx, (cx) => this.load("plugins", cx, true));
-                }, `Remove ${m.name}`)));
-            }))
-            .child(div().flex_none().child("·"))
-            .when(this.adding !== "market", (el) => el.child(link("market-add", "+ Add", () => { this.adding = "market"; this.market.focus(); })))
-            .child(link("market-update", this.busy["claude:mk:update"] ?? "Update", (cx) => {
-              if (!this.busy["claude:mk:update"]) this.act("claude:mk:update", "Updating…", "claude", ["plugin", "marketplace", "update"], cx, (cx) => this.load("plugins", cx, true));
-            })));
-          if (this.adding === "market") kids.push(v_flex().px(8).pb(6).gap(4)
-            .child(Input.new(this.market).h(28).px(9).rounded(7).bg(t.raised).text_size(12.5).text_color(t.foreground))
-            .child(div().text_size(11).text_color(t.dim).child(this.busy["claude:mk:add"] ?? "Enter adds it, Esc cancels")));
-          for (const key of Object.keys(this.fail).filter((k) => k.startsWith("claude:mk:"))) kids.push(failLine(key));
-        }
         // Browse: the catalog, most installed first, searched by the script.
         const avail = mine ? a?.available ?? [] : [];
         if (!mine) kids.push(dim(`Browse and install ${LABEL[agent]}'s plugins with /plugins in ${LABEL[agent]}.`));
@@ -759,7 +792,7 @@ export default class Extensions extends View {
       .hover((s) => s.text_color(t.foreground)).on_click((_e, cx) => { this.setAgent(a); cx.notify(); }).child(LABEL[a]);
     const n = (kind) => {
       const a = missing ? null : A(kind);
-      const list = kind === "skills" ? a?.skills : kind === "plugins" ? a?.installed : a?.servers;
+      const list = kind === "markets" ? (missing ? null : A("plugins"))?.marketplaces : kind === "skills" ? a?.skills : kind === "plugins" ? a?.installed : a?.servers;
       return Array.isArray(list) ? list.length : null;
     };
     // The list tabs, as the To-do panel's project tabs: plain text, the picked
@@ -783,7 +816,7 @@ export default class Extensions extends View {
           .child(svg(`${ICON}/extensions.svg`).size(12)).child("Browse")))
         .child(iconButton("ext-refresh", svg(`${ICON}/refresh.svg`).size(14).when(anyLoading, (el) => el.spin(900)), anyLoading ? "Loading…" : "Refresh", (cx) => this.refresh(cx)))
         .when(Boolean(this.browse), (el) => el.child(iconButton("ext-close", svg("mods/pane/close.svg").size(13), "Close", () => closeOverlay(props()?.overlay)))))
-      .child(h_flex().min_h(30).flex_none().gap(2).px(8).pt(5).items_center().text_size(11.5).children(KINDS.map(tabChip)))
+      .child(h_flex().min_h(30).flex_none().gap(2).px(8).pt(5).items_center().text_size(11.5).children((this.browse ? BROWSE_TABS : KINDS).map(tabChip)))
       .child(v_flex().flex_none().px(8).pt(4).pb(4)
         .child(Input.new(this.search).h(30).px(9).rounded(8).bg(t.raised).text_size(13).text_color(t.foreground)))
       .child(v_flex().id("ext-scroll").flex_1().min_h(0).overflow_y_scrollbar().track_scroll(this.scroll).px(8).pb(8).gap(1)

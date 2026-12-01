@@ -17,6 +17,9 @@ a 10px radius.
 - **Three text tabs**, 20px, as the To-do panel's: **Skills 12**, **Plugins 3**,
   **MCP 8**, the picked one on `raised`, its count `dim`.
 - **A search field**, 30px, on `raised`, that filters the list you're on.
+- **Browse window** (the header's Browse): tabs Skills, Plugins, MCP and
+  **Marketplaces** (add one by owner/repo, URL or path; a suggested one;
+  each added one with Update and Remove, Remove asking first; Update all).
 - **Skills:**
   - **Installed**, a heading with the count: a row per skill: its name, a small
     outlined badge saying where it's from ("Personal", the project's name, or
@@ -30,7 +33,8 @@ a 10px radius.
     icon (an up arrow; ↻ spinning while it runs), an Uninstall icon (a package
     with a minus), close together; Uninstall asks first in a line under the row,
     "Uninstall <name>?" with Uninstall (red) and Cancel (Esc cancels too) and an on/off switch (enable / disable). Open, its description and
-    what it adds ("Adds 2 skills, 1 command, 1 MCP server").
+    what it adds ("Adds 2 skills, 1 command, 1 MCP server"). Built-in plugins
+    (marketplace `builtin`) come with Claude Code: just the switch.
   - **Browse**: the marketplaces' plugins, most installed first: name,
     marketplace, "3.5k installs", the description on two lines and an
     **Install** button in `accent`. Under them, "Showing 40 of 4,100" and Show more.
