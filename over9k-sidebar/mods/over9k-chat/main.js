@@ -1041,7 +1041,9 @@ export default class Chat extends View {
     if (status === "blocked" && this.screen) rows.push(this.ask(this.screen, t));
     // The spinner, its tip right under it, close to what came before.
     const tight = working ? rows.length : -1;
-    if (working) rows.push(v_flex().gap(2).child(this.working(t)).when(Boolean(this.screen?.tip), (el) => el.child(this.tipLine(t))));
+    // Only while its spinner is on screen: after a /model or /effort the agent can
+    // still report working with no turn running.
+    if (working && (this.screen?.live || !this.screen)) rows.push(v_flex().gap(2).child(this.working(t)).when(Boolean(this.screen?.tip), (el) => el.child(this.tipLine(t))));
     // Follow the end when you're there and something new came.
     // Following: while you're at the end, every draw keeps the end in sight (an
     // answer growing, a new message, the spinner); scrolling up lets go of it.
