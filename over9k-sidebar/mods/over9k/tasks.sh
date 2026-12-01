@@ -14,6 +14,8 @@
 # run reads only what was added since. One that got shorter or starts
 # differently was written anew, and is read from the top.
 [ -f "$1" ] || exit 0
+# Windows (Git's sh): its own find and sort, not Windows' (System32 comes first on PATH).
+[ -x /usr/bin/cygpath ] && PATH="/usr/bin:$PATH"
 now=$(date +%s)
 dir="${XDG_CACHE_HOME:-$HOME/.cache}/over9k"; mkdir -p "$dir"
 cache="$dir/tasks-$(printf '%s' "$1" | cksum | cut -d ' ' -f 1)"
