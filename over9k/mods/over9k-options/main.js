@@ -50,7 +50,7 @@ const SUB_ITEMS = [
 // Options' pages, under the navigator's headings: [id, title, heading].
 const PAGES = [
   ["folders", "Folders", "Sidebar"], ["spaces", "Space rows", "Sidebar"], ["agents", "Agent rows", "Sidebar"], ["subs", "Subagent rows", "Sidebar"], ["usage", "Usage", "Sidebar"],
-  ["todos", "To-do", "Panels"], ["panels", "Timeline, Extensions, Preview", "Panels"],
+  ["todos", "To-do", "Panels"], ["panels", "Others", "Panels"],
   ["chat", "Chat view", "Agents"], ["voice", "Voice", "Agents"], ["claude", "Session footers", "Agents"],
   ["look", "Look", "Window"], ["tabs", "Tabs", "Window"], ["logo", "Logo", "Window"],
 ];
@@ -358,7 +358,7 @@ export default class SidebarOptions extends View {
         .child(check(["voice", "Superwhisper pop-up for new agents", "Answer by voice when one finishes. /superwhisper on or off in an agent changes it for that one and for new ones"])))
       .when(!this.swHere, (el) => el.child(div().pt(4).text_size(12).text_color(t.dim).child("Needs Superwhisper (superwhisper.com) and its Claude Code plugin, on macOS.")));
     if (this.page === "panels") return page
-      .child(group("Panels", "What opens in the right panel, each with its button in the top bar.", true))
+      .child(group("Timeline, Extensions, Preview", "More that opens in the right panel, each with its button in the top bar.", true))
       .child(check(["timeline", "Timeline", "Your prompts in the agent you're in: what it did, how long it worked, the tokens it wrote"]))
       .child(check(["extensions", "Extensions", "Your agents' skills, plugins and MCP servers: read, install, switch on and off, sign in"]))
       .child(check(["preview", "Preview", "What you're building, live: a web page, or an iOS simulator or Android emulator"]))
