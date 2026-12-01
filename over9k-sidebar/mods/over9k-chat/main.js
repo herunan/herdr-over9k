@@ -451,13 +451,19 @@ export default class Chat extends View {
     // Superwhisper's key held on its own (no other modifier: not Cmd+C and the like).
     const k = this.talkKey, m = e.modifiers ?? {};
     const cmd = Boolean(k) && m[k] && ["platform", "alt", "control", "shift", "function"].every((x) => x === k || !m[x]);
+    // As Superwhisper takes its key: a tap starts recording and the next tap stops
+    // it; a hold records while held. With another key in between (Cmd+C), nothing.
     if (cmd && !this.cmdAt) {
       this.cmdAt = Date.now();
+      this.cmdUsed = false;
       const n = this.cmdAt;
-      cx.timer.after(HOLD, (cx) => { if (this.cmdAt === n && !this.recording) { this.recording = "key"; cx.notify(); } });
-    } else if (!cmd) {
+      cx.timer.after(HOLD, (cx) => { if (this.cmdAt === n && !this.cmdUsed && !this.recording) { this.recording = "key"; cx.notify(); } });
+    } else if (!cmd && this.cmdAt) {
+      const tap = Date.now() - this.cmdAt < HOLD && !this.cmdUsed;
       this.cmdAt = 0;
-      if (this.recording === "key") { this.recording = false; cx.notify(); }
+      if (this.recording === "key") this.recording = false; // a hold ends
+      else if (tap) this.recording = this.recording === "tap" ? false : "tap"; // a tap toggles
+      cx.notify();
     }
   }
 
@@ -999,6 +1005,7 @@ export default class Chat extends View {
 
   // ↑/↓ move in the / list, Tab fills in the picked command, Esc closes the list.
   slashKeys(e, cx) {
+    if (this.cmdAt) this.cmdUsed = true;
     // Ctrl+Enter (Cmd+Enter too): send now, stopping what it's doing.
     if (e.key === "enter" && (e.modifiers?.control || e.modifiers?.platform)) { cx.stop_propagation(); return this.sendNow(cx); }
     // ↑/↓ with no list open: your earlier prompts, newest first, as Claude Code's
@@ -1107,6 +1114,7 @@ export default class Chat extends View {
       .on_mouse_down("left", (_e, cx) => { if (this.menu) { this.menu = null; cx.notify(); } })
       .on_drop((e, cx) => this.addFiles(e.paths, cx))
       .on_modifiers_changed((e, cx) => this.modifiers(e, cx))
+      .on_key_down((_e) => { if (this.cmdAt) this.cmdUsed = true; })
       // Header: only where the layout's pane bar isn't Over9k's (which has the
       // Terminal | Chat switch and the agent's name): who, how it's doing, the way back.
       .when(!barHasSwitch(), (el) => el.child(h_flex().h(40).flex_none().px(12).gap(8).items_center().border_b(1).border_color(t.border)
