@@ -493,10 +493,11 @@ export default class Chat extends View {
       const side = this.sideOk ?? Promise.resolve(true);
       cx.spawn(async (cx) => {
         const ok = await side;
-        if (this.recording === "key") this.recording = false; // a hold ends
-        // A tap toggles, but not within a second of the last start or stop:
-        // Superwhisper ignores those too.
-        else if (tap && ok && Date.now() - (this.toggledAt ?? 0) >= 1000) {
+        if (this.recording === "key") { this.recording = false; this.toggledAt = Date.now(); } // a hold ends
+        // A tap toggles, but not too soon after the last change, as Superwhisper
+        // ignores those too: a stop within a second of starting, a start within
+        // half a second of stopping.
+        else if (tap && ok && Date.now() - (this.toggledAt ?? 0) >= (this.recording ? 1000 : 500)) {
           this.recording = this.recording === "tap" ? false : "tap";
           this.toggledAt = Date.now();
         }
