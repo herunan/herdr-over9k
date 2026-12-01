@@ -19,6 +19,8 @@
 # reads only what was added since; one that got shorter or starts differently
 # was written anew, and is read from the top. What a subagent's own file says
 # is kept too (a .seen file), until that file changes.
+[ -x /usr/bin/cygpath ] && command -v jq >/dev/null 2>&1 && jq() { command jq -b "$@"; } # Windows: jq.exe ends its lines with CR LF, and $(...) would keep the CR
+jqb=""; [ -x /usr/bin/cygpath ] && jqb=-b # the same for the jq that xargs runs
 dir="${1%.jsonl}/subagents"; [ -d "$dir" ] || exit 0
 # Windows (Git's sh): its own find and sort, not Windows' (System32 comes first on PATH).
 [ -x /usr/bin/cygpath ] && PATH="/usr/bin:$PATH"
@@ -137,12 +139,12 @@ done
 if [ -s "$w.list" ]; then
   if stat -c %Y / > /dev/null 2>&1; then sfmt='-c %n|%Y|%s'; else sfmt='-f %N|%m|%z'; fi
   sed 's/$/.jsonl/' "$w.list" | tr '\n' '\0' | xargs -0 stat $sfmt > "$w.stat" 2>/dev/null
-  sed 's/$/.meta.json/' "$w.list" | tr '\n' '\0' | xargs -0 jq -r '[input_filename, .description // "", .agentType // ""] | @tsv' > "$w.meta" 2>/dev/null ||
+  sed 's/$/.meta.json/' "$w.list" | tr '\n' '\0' | xargs -0 jq $jqb -r '[input_filename, .description // "", .agentType // ""] | @tsv' > "$w.meta" 2>/dev/null ||
     while read -r b; do jq -r '[input_filename, .description // "", .agentType // ""] | @tsv' "$b.meta.json" 2>/dev/null; done < "$w.list" > "$w.meta"
   # Newer Claude Codes mark it done in its meta file too (and unmark it on a resume).
   sed 's/$/.meta.json/' "$w.list" | tr '\n' '\0' | xargs -0 grep -l '"finished":true' > "$w.fin" 2>/dev/null
   # Teammates (named subagents) and their descriptions, to match a stop notice by.
-  sed 's/$/.meta.json/' "$w.list" | tr '\n' '\0' | xargs -0 jq -r 'select(.taskKind == "in_process_teammate") | [input_filename, (.description // "" | @base64)] | @tsv' > "$w.tm" 2>/dev/null ||
+  sed 's/$/.meta.json/' "$w.list" | tr '\n' '\0' | xargs -0 jq $jqb -r 'select(.taskKind == "in_process_teammate") | [input_filename, (.description // "" | @base64)] | @tsv' > "$w.tm" 2>/dev/null ||
     while read -r b; do jq -r 'select(.taskKind == "in_process_teammate") | [input_filename, (.description // "" | @base64)] | @tsv' "$b.meta.json" 2>/dev/null; done < "$w.list" > "$w.tm"
 fi
 printf '%s\n' "$signals" > "$w.sig"

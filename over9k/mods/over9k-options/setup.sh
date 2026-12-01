@@ -13,6 +13,7 @@
 # <mods>: Herdr's mods folder (forward slashes on Windows). Claude Code's settings
 # are ~/.claude/settings.json; Over9k's own entries are found by a marker in
 # their command, so an older one is replaced and no one else's is touched.
+[ -x /usr/bin/cygpath ] && command -v jq >/dev/null 2>&1 && jq() { command jq -b "$@"; } # Windows: jq.exe ends its lines with CR LF, and $(...) would keep the CR
 set -u
 cmd=${1:-} on=${2:-} mods=${3:-}
 settings="$HOME/.claude/settings.json"
