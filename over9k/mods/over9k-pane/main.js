@@ -14,7 +14,7 @@
 
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { agents, props, run, theme, layout, window, settings } from "herdr";
+import { agents, props, run, theme, layout, window, settings, setShared, checking } from "herdr";
 // Folders in one form on Windows (paths.js; over9k's, copied).
 import { panes, home, shared, focused } from "./paths.js";
 import { chatTerminal, enterChat, leaveChat } from "./chat-mode.js";
@@ -58,6 +58,8 @@ function folder(cwd) {
 }
 
 const opts = () => shared("sidebar.options") ?? {};
+const KNOWN = "over9k-chat.known"; // the agents already seen (a new one opens in the last-picked view)
+const MODE = "over9k-chat.mode"; // "chat" | "cli": the view picked last
 
 export default class Pane extends View {
   me() { return panes().find((p) => p.pane === props()?.pane); }
@@ -111,11 +113,19 @@ export default class Pane extends View {
       && ((inTab.find((p) => p.zoomed) ?? inTab[0])?.pane === me.pane) && root?.traffic_lights ? (root.traffic_lights[0] + 64) / (settings().zoom || 1) : 10;
     // A chat pane stands for its agent's terminal: shown with its name and state.
     const ofChat = me.mod === "over9k-chat" ? chatTerminal(me.pane) : null;
-    // Options › Chat view off: an open chat goes back to its CLI.
-    if (ofChat && opts().chat === false) leaveChat(me.pane);
     const p = ofChat ? panes().find((x) => x.terminal === ofChat) ?? me : me;
     const terminal = ofChat ?? me.terminal;
     const agent = terminal ? agents().find((a) => a.address === terminal) : null;
+    // A new agent opens the way you last switched one (CLI or Chat): the choice
+    // is new sessions' default, as /superwhisper's is for voice.
+    if (!ofChat && agent && !checking()) {
+      const known = shared(KNOWN);
+      if (!Array.isArray(known)) setShared(KNOWN, agents().map((a) => a.address));
+      else if (!known.includes(terminal)) {
+        setShared(KNOWN, [...known.filter((x) => agents().some((a) => a.address === x)), terminal]);
+        if (shared(MODE) === "chat") enterChat(terminal, me.pane, cx);
+      }
+    }
     // The session's title, as the sidebar names it; else the program's name.
     const title = agent ? agentTask(agent, p.cwd) : "";
     const named = p.name && p.name !== "Chat" ? p.name : "";
@@ -142,7 +152,7 @@ export default class Pane extends View {
         .child(ofChat
           ? this.action(t, `ph-x-${pane}`, "close", () => { const tp = p.pane !== me.pane ? p.pane : null; run("pane.close", { pane }); if (tp) run("pane.close", { pane: tp }); })
           : this.button(t, `ph-x-${pane}`, "close", "pane.close", { pane })))
-      .when(Boolean(agent) && opts().chat !== false, (el) => el.child(this.toggle(t, pane, terminal, Boolean(ofChat))))
+      .when(Boolean(agent), (el) => el.child(this.toggle(t, pane, terminal, Boolean(ofChat))))
       .when(lead, (el) => el.child(div().w(1).h(16).flex_none().bg(t.border)).child(h_flex().flex_none().gap(1).items_center().children(panelButtons(t, this, { windowButtons: true }))));
   }
 }

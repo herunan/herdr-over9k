@@ -275,6 +275,9 @@ export default class Chat extends View {
         this.mirrorFromCli(cx);
         if (!a) { this.note = this.screen ? "" : "This session has ended"; cx.notify(); return; }
         try { this.info = JSON.parse(await readTextFile(`${home()}/.cache/over9k/agents/${this.terminal}.json`) ?? "null"); } catch { this.info = null; }
+        const sid = (this.path ?? "").split("/").pop().replace(/\.jsonl$/, "");
+        const voice = sid ? await readTextFile(`${home()}/.cache/over9k/voice/${sid}`).catch(() => null) : null;
+        this.voiceOn = (voice ?? "").trim() === "on";
         const cwd = panes().find((p) => p.terminal === this.terminal)?.cwd;
         const path = this.path ?? await locate(h, this.terminal, cwd);
         if (!path) { this.unsupported = true; this.note = ""; cx.notify(); return; }
@@ -441,6 +444,9 @@ export default class Chat extends View {
   // Superwhisper's own push-to-talk (here right Cmd, held): the mic shows it
   // recording while Cmd is held on its own past a moment (not Cmd+C and the like).
   modifiers(e, cx) {
+    // Only while Superwhisper is on for this session (/superwhisper on|off; voice-hook.sh
+    // keeps it in ~/.cache/over9k/voice/<session>).
+    if (!this.voiceOn) return;
     // Superwhisper's key held on its own (no other modifier: not Cmd+C and the like).
     const k = this.talkKey, m = e.modifiers ?? {};
     const cmd = Boolean(k) && m[k] && ["platform", "alt", "control", "shift", "function"].every((x) => x === k || !m[x]);

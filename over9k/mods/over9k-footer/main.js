@@ -200,7 +200,8 @@ export default class WorkspaceChrome extends View {
     return h_flex().size_full().bg(t.chrome).pl(14).pr(10).gap(4).items_center().text_size(13.5)
       // On the rail: the sidebar button alone, centred over the list's avatars.
       .when(collapsed, el => el.px(0).justify_center())
-      .when(window()?.platform === "macos" && !collapsed, el => el.pl(76))
+      // Room for macOS's window buttons, only where they are (not full screen).
+      .when(window()?.platform === "macos" && window()?.titlebar === "none" && !window()?.fullscreen && !collapsed, el => el.pl(76))
       // Herdr's icon and name; with a company logo, the logo in the icon's place and a hairline before the name.
       .when(!collapsed, el => {
         const lg = logoView(t);

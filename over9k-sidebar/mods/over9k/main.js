@@ -403,7 +403,7 @@ export default class Spaces extends View {
         if (c === "switcher") { this.trackRecent(); openOverlay({ mod: "over9k-switcher", kind: "dialog", width: 460, height: Math.min(520, 12 + 35 * Math.max(1, agents().length)) }); }
         if (c === "close-pane") { const f = focused(); if (f?.pane) closeAsk({ panes: [f.pane] }); }
         // Chat mode (over9k-chat): the focused agent as a chat, or a chat back to its terminal.
-        if (c === "chat" && (shared("sidebar.options") ?? {}).chat !== false) { const f = focused(); if (f?.pane) toggleChat(f.pane, agents().some((a) => a.address === f.terminal) ? f.terminal : null, cx); }
+        if (c === "chat") { const f = focused(); if (f?.pane) toggleChat(f.pane, agents().some((a) => a.address === f.terminal) ? f.terminal : null, cx); }
         cx.notify();
       }
     });
@@ -2741,7 +2741,9 @@ export default class Spaces extends View {
           .gap(9)
           .items_center()
           .when(Boolean(tree), el => el.pl(16).child(svg("mods/workspace-chrome/branch.svg").size(13).text_color(t.dim)))
-          .child(div().flex_shrink(0).max_w(150).truncate().text_color(fill).child(this.title(w)))
+          // The name gives way first on a narrow sidebar, then the path: the counts,
+          // fold arrow, pin and + keep their room.
+          .child(div().flex_shrink(1).min_w(30).max_w(150).truncate().text_color(fill).child(this.title(w)))
           .when(Boolean(g?.web) && !tree && this.frame.options.github, el => el.child(this.ghLink(g, t)))
           .when(Boolean(g), el => el.children(this.counts(g, t, (cx) => this.showChanges({ id: w.id }, cx))))
           .child(this.agentFold(w, t))

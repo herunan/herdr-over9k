@@ -56,9 +56,6 @@ function items(p, git) {
         ["Rename", "pane.rename", { pane: tg.pane, terminal: tg.terminal }],
         // An agent's work to a space of its own (over9k-handoff).
         ...(agents().some((a) => a.address === tg.terminal) ? [["Hand off\u2026", "pane.handoff", { terminal: tg.terminal }]] : []),
-        // The agent as a chat (over9k-chat), or a chat back to its terminal.
-        ...((shared("sidebar.options") ?? {}).chat !== false && agents().some((a) => a.address === tg.terminal) ? [["Chat view", "pane.chat", { pane: tg.pane, terminal: tg.terminal }]] : []),
-        ...(chatTerminal(tg.pane) ? [["Back to terminal", "pane.chat", { pane: tg.pane }]] : []),
         ...folderItem(paneAt(tg.pane)),
         ["Split right", "pane.split", { direction: "right", pane: tg.pane }],
         ["Split down", "pane.split", { direction: "down", pane: tg.pane }],

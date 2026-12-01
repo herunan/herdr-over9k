@@ -51,7 +51,7 @@ const SUB_ITEMS = [
 const PAGES = [
   ["folders", "Folders", "Sidebar"], ["spaces", "Space rows", "Sidebar"], ["agents", "Agent rows", "Sidebar"], ["subs", "Subagent rows", "Sidebar"], ["usage", "Usage", "Sidebar"],
   ["todos", "To-do", "Panels"], ["timeline", "Timeline", "Panels"], ["extensions", "Extensions", "Panels"], ["preview", "Preview", "Panels"],
-  ["chat", "Chat view", "Agents"], ["voice", "Voice", "Agents"], ["claude", "Session footers", "Agents"],
+  ["claude", "Session footers", "Agents"],
   ["look", "Look", "Window"], ["tabs", "Tabs", "Window"], ["logo", "Logo", "Window"],
 ];
 // The usage section above Settings (over9k-usage): whether it shows, and which services.
@@ -350,13 +350,6 @@ export default class SidebarOptions extends View {
       .child(group("Usage", "Each service's 5-hour and weekly limits. Green, yellow from 50%, red from 80%. Click a row for every limit, and a limit to make it that row's headline.", true))
       .children(USAGE_ITEMS.map(check))
       .child(needs("usage", "Claude's and Gemini's limits need their session footer."));
-    // Superwhisper's pop-up (voice-hook.sh in front of its hook), and per agent
-    // the sidebar's mic.
-    if (this.page === "voice") return page
-      .child(group("Voice", "Answer your agents by voice.", true))
-      .when(Boolean(this.swHere), (el) => el
-        .child(check(["voice", "Superwhisper pop-up for new agents", "Answer by voice when one finishes. /superwhisper on or off in an agent changes it for that one and for new ones"])))
-      .when(!this.swHere, (el) => el.child(div().pt(4).text_size(12).text_color(t.dim).child("Needs Superwhisper (superwhisper.com) and its Claude Code plugin, on macOS.")));
     if (this.page === "timeline") return page
       .child(group("Timeline", "In the right panel, with its button in the top bar.", true))
       .child(check(["timeline", "Timeline", "Your prompts in the agent you're in: what it did, how long it worked, the tokens it wrote"]));
@@ -367,9 +360,6 @@ export default class SidebarOptions extends View {
       .child(group("Preview", "In the right panel or in full, with its button in the top bar.", true))
       .child(check(["preview", "Preview", "What you're building, live: a web page, or an iOS simulator or Android emulator"]))
       .child(div().pt(8).text_size(11).text_color(t.dim).child("The web view needs Chrome, Chromium, Brave or Edge. iOS needs Xcode and Node (macOS); Android, the Android SDK and Node."));
-    if (this.page === "chat") return page
-      .child(group("Chat view", "An agent's session as a chat, in place of its terminal.", true))
-      .child(check(["chat", "Chat view", "CLI | Chat in an agent pane's bar, the pane menu's Chat view and Cmd+Shift+M"]));
     if (this.page === "claude") return page
       .child(group("Session footers", "The line under an agent's prompt. Agent rows, subagent rows and Usage read each agent directly: its files, or the session footer it already shows. Some details only reach a session footer, so those agents need Over9k's.", true))
       .child(check(["claudeStatus", "Claude Code", "Needed for Claude's 5-hour and weekly limits (or API spend) in Usage."]))
