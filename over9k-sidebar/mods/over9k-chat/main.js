@@ -275,9 +275,11 @@ export default class Chat extends View {
         this.mirrorFromCli(cx);
         if (!a) { this.note = this.screen ? "" : "This session has ended"; cx.notify(); return; }
         try { this.info = JSON.parse(await readTextFile(`${home()}/.cache/over9k/agents/${this.terminal}.json`) ?? "null"); } catch { this.info = null; }
-        const sid = (this.path ?? "").split("/").pop().replace(/\.jsonl$/, "");
-        const voice = sid ? await readTextFile(`${home()}/.cache/over9k/voice/${sid}`).catch(() => null) : null;
-        this.voiceOn = (voice ?? "").trim() === "on";
+        // Superwhisper running (the mic shows, and follows its key, only then).
+        if (this.whisper) {
+          const up = (await exec("pgrep", ["-x", "superwhisper"]).catch(() => null))?.code === 0;
+          if (up !== this.whisperUp) { this.whisperUp = up; if (!up && this.recording) this.recording = false; cx.notify(); }
+        }
         const cwd = panes().find((p) => p.terminal === this.terminal)?.cwd;
         const path = this.path ?? await locate(h, this.terminal, cwd);
         if (!path) { this.unsupported = true; this.note = ""; cx.notify(); return; }
@@ -444,9 +446,8 @@ export default class Chat extends View {
   // Superwhisper's own push-to-talk (here right Cmd, held): the mic shows it
   // recording while Cmd is held on its own past a moment (not Cmd+C and the like).
   modifiers(e, cx) {
-    // Only while Superwhisper is on for this session (/superwhisper on|off; voice-hook.sh
-    // keeps it in ~/.cache/over9k/voice/<session>).
-    if (!this.voiceOn) return;
+    // Only while Superwhisper is installed and running.
+    if (!this.whisper || !this.whisperUp) return;
     // Superwhisper's key held on its own (no other modifier: not Cmd+C and the like).
     const k = this.talkKey, m = e.modifiers ?? {};
     const cmd = Boolean(k) && m[k] && ["platform", "alt", "control", "shift", "function"].every((x) => x === k || !m[x]);
@@ -1152,7 +1153,7 @@ export default class Chat extends View {
               .when((this.slash != null || this.mention != null) && this.matches().length > 0, (p) => p.content(this.slashMenu(t)))))
             .child(h_flex().w_full().gap(2).items_center()
               .child(this.chip("attach", "paperclip", "", t, (cx) => this.pick(cx)))
-              .when(Boolean(this.whisper), (el) => el.child(this.mic(t)))
+              .when(Boolean(this.whisper && this.whisperUp), (el) => el.child(this.mic(t)))
               // Menus open in the window's top layer, over the conversation, pinned above their chip.
               .when(Boolean(mode), (el) => el.child(Popup.new("pop-mode", this.chip("mode", "shield", this.switching ? `${this.switching}…` : mode, t, pick("mode"), this.menu === "mode"))
                 .anchor("bottom_left").when(this.menu === "mode", (p) => p.content(this.options("mode", mode, t)))))
