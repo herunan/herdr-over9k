@@ -166,6 +166,14 @@ function pin(folders, machine = null) {
 
 // A folder (~ for home) and the folders directly in it, one per line.
 const SUBFOLDERS = 'case "$1" in "~") d=$HOME ;; "~/"*) d="$HOME/${1#"~/"}" ;; *) d=$1 ;; esac; printf "%s\\n" "$d"; for s in "$d"/*/; do [ -d "$s" ] && printf "%s\\n" "${s%/}"; done';
+// Windows, this computer: C:\x, /c/x and c:/x all become C:/x, which Herdr and
+// Git's sh both take (SUBFOLDERS_WIN answers that way too); "/" there stands for
+// the drives, listed by DRIVES (the ones that are ready: mount says "unknown"
+// for an empty one, and asking it hangs).
+const mixed = (p) => p.replace(/\\/g, "/").replace(/^\/([a-zA-Z])(?=\/|$)/, "$1:").replace(/(.)\/+/g, "$1/").replace(/(.)\/$/, "$1")
+  .replace(/^([a-zA-Z]):\/?/, (_m, l) => `${l.toUpperCase()}:/`);
+const SUBFOLDERS_WIN = `command -v cygpath >/dev/null 2>&1 && { HOME=$(cygpath -m "$HOME"); case "$1" in /*) set -- "$(cygpath -m "$1")" ;; esac; }; ${SUBFOLDERS}`;
+const DRIVES = "mount | sed -n '/ type unknown /d; s|^\\([A-Za-z]\\): on /[a-z] type .*|\\1|p' | while read -r m; do [ -d \"$m:/\" ] && printf '%s\\n' \"$m:/\"; done; :";
 
 // Resuming on another computer: the agent's own command (models and their
 // servers are this computer's).
@@ -403,14 +411,17 @@ export default class NewMenu extends View {
   // `dir` (~ for home) and the folders directly in it, here or there (SUBFOLDERS).
   browseTo(dir, cx, show = true) {
     dir = dir.replace(/(.)\/+$/, "$1");
+    const win = !this.machine && window()?.platform === "windows", drives = win && (dir = mixed(dir)) === "/";
     if (show) this.pathInput?.set_value(dir);
-    this.browse = { dir, full: null, subs: null };
+    this.browse = { dir, full: null, subs: null, drives };
     cx.notify();
     cx.spawn(async (cx) => {
-      const r = await exec("sh", ["-c", SUBFOLDERS, "sh", dir], this.machine ? { on: this.machine } : {}).catch(() => null);
+      const r = await exec("sh", ["-c", drives ? DRIVES : win ? SUBFOLDERS_WIN : SUBFOLDERS, "sh", dir], this.machine ? { on: this.machine } : {}).catch(() => null);
       if (this.browse?.dir !== dir) return; // moved on meanwhile
-      const lines = (r?.stdout ?? "").split("\n").filter(Boolean);
-      this.browse = { dir, full: r?.code === 0 ? lines[0] : null, subs: r?.code === 0 ? lines.slice(1) : [] };
+      const lines = (r?.stdout ?? "").split("\n").filter(Boolean).map((l) => (win ? mixed(l) : l));
+      // The drives aren't a folder: nothing above them, and no "This folder".
+      if (drives) this.browse = { dir, full: null, subs: lines, drives };
+      else this.browse = { dir, full: r?.code === 0 ? lines[0] : null, subs: r?.code === 0 ? lines.slice(1) : [] };
       cx.notify();
     });
   }
@@ -433,7 +444,7 @@ export default class NewMenu extends View {
   }
   open(d) {
     const o = props().overlay;
-    openFolder(d, d.split("/").pop(), undefined, this.machine);
+    openFolder(d, d.split("/").pop() || (/^[A-Z]:\/$/.test(d) ? d : ""), undefined, this.machine); // a drive (C:/) by its own name
     closeOverlay(o);
   }
   openButton(id, d) {
@@ -461,7 +472,7 @@ export default class NewMenu extends View {
       .on_hover((on, cx) => { if (on) this.hoverDir = d; else if (this.hoverDir === d) this.hoverDir = null; cx.notify(); })
       .on_click((_e, cx) => { if (into) return this.browseTo(d, cx); this.open(d); })
       .child(svg("mods/workspace-chrome/folder.svg").size(13).flex_none().text_color(t.dim))
-      .child(div().flex_1().min_w(0).truncate().pl(4).child(d.split("/").pop()))
+      .child(div().flex_1().min_w(0).truncate().pl(4).child(d.split("/").pop() || d))
       .child(div().flex_none().text_size(11).text_color(t.dim).child(this.hoverDir === d ? where(d) : ""))
       .child(this.openButton(`${id}-open`, d))
       // Home's row keeps the room of a Pin, so its Open stays in line with the others'.
@@ -471,7 +482,9 @@ export default class NewMenu extends View {
 
   addList(t, cx) {
     const b = this.browse ?? { dir: "~", full: null, subs: null };
-    const up = b.full && b.full !== "/" ? b.full.replace(/\/[^/]*$/, "") || "/" : null;
+    const win = !this.machine && window()?.platform === "windows";
+    let up = b.full && b.full !== "/" ? b.full.replace(/\/[^/]*$/, "") || "/" : null;
+    if (win && up) up = /^[A-Z]:\/$/.test(b.full) ? "/" : mixed(up); // above a drive: the drives
     const subs = b.subs ?? [];
     // A row that moves around (the menu stays open), as the menu's own rows.
     const nav = (id, icon, text, fn) => h_flex().id(id).h(31).px(9).gap(10).rounded(7).items_center().flex_none().text_color(t.dim)
@@ -489,12 +502,12 @@ export default class NewMenu extends View {
       .when(Boolean(up), (el) => el.child(nav("add-up", "chevron-left", "Up", (cx) => this.browseTo(up, cx))))
       // The folder itself (not a row: its Open and Pin by its name), then what's in it.
       .when(Boolean(b.full), (el) => el.child(h_flex().h(31).px(9).gap(6).items_center().flex_none()
-        .child(div().flex_1().min_w(0).truncate().text_color(t.dim).child(`This folder: ${b.full === home() ? "~" : b.full.split("/").pop() || "/"}`))
+        .child(div().flex_1().min_w(0).truncate().text_color(t.dim).child(`This folder: ${b.full === home() || (win && b.full.toLowerCase() === mixed(home()).toLowerCase()) ? "~" : b.full.split("/").pop() || b.full}`))
         .child(this.openButton("add-this-open", b.full))
         .children([this.pinButton("add-this-pin", [b.full])].filter(Boolean))))
       .when(b.subs === null, (el) => el.child(div().px(9).py(6).text_color(t.dim).child("Looking\u2026")))
-      .when(b.subs !== null && !b.full, (el) => el.child(div().px(9).py(6).text_color(t.dim).child("Not a folder")))
-      .when(subs.length > 0, (el) => el.child(this.listHead("add-pin-all", `${subs.length} folder${subs.length === 1 ? "" : "s"} in it`, subs)))
+      .when(b.subs !== null && !b.full && !b.drives, (el) => el.child(div().px(9).py(6).text_color(t.dim).child("Not a folder")))
+      .when(subs.length > 0, (el) => el.child(this.listHead("add-pin-all", b.drives ? `${subs.length} drive${subs.length === 1 ? "" : "s"}` : `${subs.length} folder${subs.length === 1 ? "" : "s"} in it`, subs)))
       .child(v_flex().id(`add-list-${b.dir}`).flex_none().h(Math.min(subs.length, 12) * 31).overflow_y_scrollbar()
         .children(subs.map((d) => this.folderRow(`add-${d}`, d, true))));
   }
