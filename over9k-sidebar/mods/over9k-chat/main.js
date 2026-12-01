@@ -283,22 +283,30 @@ export default class Chat extends View {
         this.mirrorFromCli(cx);
         if (!a) { this.note = this.screen ? "" : "This session has ended"; cx.notify(); return; }
         try { this.info = JSON.parse(await readTextFile(`${home()}/.cache/over9k/agents/${this.terminal}.json`) ?? "null"); } catch { this.info = null; }
+        // The header's context and cache: a redraw when the sidebar's facts change,
+        // and each minute the cache's countdown moves (or it runs out).
+        const facts = JSON.stringify([this.info, this.info?.cacheUntil ? left(new Date(this.info.cacheUntil * 1000).toISOString()) : left(this.meta?.cache_until)]);
+        const factsChanged = facts !== this.facts;
+        this.facts = facts;
         // Superwhisper running (the mic shows, and follows its key, only then).
         if (this.whisper) {
           const up = (await exec("pgrep", ["-x", "superwhisper"]).catch(() => null))?.code === 0;
           if (up !== this.whisperUp) { this.whisperUp = up; if (!up && this.recording) this.recording = false; cx.notify(); }
         }
         const cwd = panes().find((p) => p.terminal === this.terminal)?.cwd;
-        const path = this.path ?? await locate(h, this.terminal, cwd);
+        // A new conversation in this terminal (/clear, /resume): the sidebar names
+        // its transcript; the chat moves to it rather than keep reading the old one.
+        const fresh = this.info?.transcript;
+        const path = (fresh && fresh !== this.path ? fresh : null) ?? this.path ?? await locate(h, this.terminal, cwd);
         if (!path) { this.unsupported = true; this.note = ""; cx.notify(); return; }
         const media = MEDIA();
-        const r = await python(["-I", `${DIR()}/chat.py`, h, path, this.path && this.size != null ? `${this.path}\t${this.size}` : "", "300", media, "mods/over9k-chat-media/"]).catch(() => null);
+        const r = await python(["-I", `${DIR()}/chat.py`, h, path, path === this.path && this.size != null ? `${this.path}\t${this.size}` : "", "300", media, "mods/over9k-chat-media/"]).catch(() => null);
         let got = null;
         try { got = JSON.parse(r?.stdout ?? ""); } catch {}
         // Nothing new in the conversation: a redraw only if the screen changed (the
         // live line, a question, the mode), or the agent's state did.
         const st = `${this.agent()?.status}`;
-        if (got?.same) { if (screenChanged || st !== this.lastStatus || this.unsupported) cx.notify(); this.lastStatus = st; return; }
+        if (got?.same) { if (screenChanged || factsChanged || st !== this.lastStatus || this.unsupported) cx.notify(); this.lastStatus = st; return; }
         this.lastStatus = st;
         if (got?.error === "unsupported") { this.unsupported = true; this.note = ""; cx.notify(); return; }
         if (!Array.isArray(got?.messages)) { this.note = "Couldn't read this conversation"; cx.notify(); return; }
