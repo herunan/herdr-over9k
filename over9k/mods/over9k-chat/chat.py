@@ -461,8 +461,8 @@ def read_claude_code(path):
         # words that's a file is it. One that's gone since (a temporary screenshot)
         # still shows, by its name.
         files, spans = [], []
-        for mm in re.finditer(r"(?:^|(?<=\s))@(\S[^\n]*)", text):
-            words = mm.group(1).split(" ")
+        for mm in re.finditer(r"(?:^|(?<=\s))@(\S[^\n]*?)(?= @\S|\n|$)", text):
+            words = re.split(r" (?=@\S)", mm.group(1))[0].split(" ")  # up to the next @mention
             hit = None
             for k in range(len(words), 0, -1):
                 cand = " ".join(words[:k]).rstrip(".,;:)")
