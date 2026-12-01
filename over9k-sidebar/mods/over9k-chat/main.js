@@ -966,12 +966,13 @@ export default class Chat extends View {
     const head = { model: "Model · also new sessions' default", effort: "Effort", mode: "Mode · new sessions start in the one you pick" }[field] ?? field;
     const left = field === "mode";
     // The list scrolls in a box that fits above the chip (the pane's height less
-    // the reply box), and keeps the wheel to itself.
+    // the reply box). The wheel is kept from the chat behind by the menu's frame,
+    // not the list: a wheel handler on the scrolling element itself swallows the
+    // wheel before it scrolls.
     // Kept well inside the space above the chip: taller, and the window's edge
     // would cut off its end instead of letting it scroll there.
     const room = Math.max(140, Math.min(380, (this.height ?? 700) - 300));
     const items = v_flex().id(`menu-${field}-list`).h(Math.min(room, this.menuHeight(c, showMore))).min_h(0).overflow_y_scrollbar().gap(1).pb(2)
-      .on_scroll_wheel((_e, cx) => cx.stop_propagation())
       .children(main.map((o) => row(`opt-${field}-${o[0]}`, o[1], o[2], isNow(o), (cx) => this.change(field, o[0], cx))))
       .when(more.length > 0, (el) => el
         .child(h_flex().id(`more-${field}`).px(8).py(5).gap(6).items_center().rounded(6).cursor_pointer().text_size(12.5).text_color(t.muted)
@@ -1066,15 +1067,16 @@ export default class Chat extends View {
 
   slashMenu(t) {
     const list = this.matches();
-    return v_flex().id("slash-menu").mb(8).on_scroll_wheel((_e, cx) => cx.stop_propagation()).w(Math.min(720, Math.max(360, (this.width ?? 800) - 60))).max_h(320).overflow_y_scrollbar().p(4).gap(1)
-      .rounded(12).bg(solid(t.popover ?? t.raised)).border_1().border_color(t.border).shadow_lg()
-      .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
-      .children(list.map((c, i) => h_flex().id(`slash-${i}`).px(10).py(5).gap(10).items_center().rounded(7).cursor_pointer()
+    // The frame keeps the wheel from the chat behind; the list inside scrolls.
+    return div().id("slash-frame").mb(8).w(Math.min(720, Math.max(360, (this.width ?? 800) - 60)))
+      .rounded(12).bg(solid(t.popover ?? t.raised)).border_1().border_color(t.border).shadow_lg().overflow_hidden()
+      .on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_scroll_wheel((_e, cx) => cx.stop_propagation())
+      .child(v_flex().id("slash-menu").max_h(320).overflow_y_scrollbar().p(4).gap(1).children(list.map((c, i) => h_flex().id(`slash-${i}`).px(10).py(5).gap(10).items_center().rounded(7).cursor_pointer()
         .when(i === this.slashAt, (el) => el.bg(t.hover)).hover((x) => x.bg(t.hover))
         .on_click((_e, cx) => this.complete(c, cx))
         .child(div().flex_none().max_w(260).truncate().text_size(13).font_family(this.mono()).child(c.label))
         .child(div().flex_1().min_w(0).truncate().text_size(12).text_color(t.dim).child(c.description))
-        .child(div().flex_none().text_size(11).text_color(t.dim).child(c.source))));
+        .child(div().flex_none().text_size(11).text_color(t.dim).child(c.source)))));
   }
 
   render(cx) {
