@@ -24,6 +24,7 @@ skills, plugins and MCP servers, has no picture yet):
 | ![Over9k To-do](previews/over9k-todo.png) **To-do:** agentic to-dos | ![Over9k Timeline](previews/over9k-timeline.png) **Timeline:** what happened, prompt by prompt |
 | ![Over9k Usage](previews/over9k-usage.png) **Usage:** your limits before you hit them | ![Over9k Switcher](previews/over9k-switcher.png) **Switcher:** Ctrl+Tab between agents |
 | ![Over9k Simulator & Web Preview](previews/over9k-preview.png) **Simulator & Web Preview:** iOS/Android or your web app, live | ![Over9k: make it yours](previews/make-it-yours.png) **Make it yours:** logo, translucent, collapsed |
+| ![Over9k Chat view](previews/chat-view.png) **Chat view:** any session as a chat, a click from its CLI | ![Over9k Extensions](previews/over9k-extensions.png) **Extensions:** skills, plugins and MCP, a switch each |
 
 ## What you see
 

@@ -5,6 +5,8 @@ chatting, in one panel: Claude Code's or Codex's skills, plugins and MCP servers
 Read a skill, browse the marketplaces and install a plugin in one click, see which
 servers are connected, and sign in to the ones that need it.
 
+![Over9k Extensions](preview.png)
+
 ## What you see
 
 The panel docks on the right, 368px wide, on `background` with a 1px `border` and

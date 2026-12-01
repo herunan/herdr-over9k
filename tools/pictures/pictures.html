@@ -140,6 +140,30 @@ const splitPanel = (st, { poly = "78% 0,100% 0,100% 100%,22% 100%", line = [78, 
 const webPanel = (w, h) => `<div class="card col" style="width:${w}px;height:${h}px;background:var(--chrome)">
   <div class="row" style="height:42px;padding:0 8px;gap:4px;border-bottom:1px solid var(--border)"><div class="row seg">${tb("globe", 1)}${tb("smartphone")}</div>${tb("arrow-left")}${tb("rotate-cw")}<div class="row addr f1">localhost:5173</div>${tb("maximize")}</div>${site()}</div>`;
 
+// The pane bar as it is now: the panel buttons are icons at its top right (no tab
+// bar), with the CLI | Chat switch beside them.
+const pbtn = (n, on) => `<div class="tool ${on ? "on" : ""}" style="width:26px;height:24px">${I(n, "width:14px;height:14px")}</div>`;
+const panelIcons = (on = []) => `<div class="row" style="gap:2px">${["file", "changes", "circle-check", "timeline", "extensions", "preview"].map((n) => pbtn(n, on.includes(n))).join("")}</div>`;
+const cliChat = (chat = true) => `<div class="row seg" style="font-size:12px;height:24px">${["CLI", "Chat"].map((x, i) => `<span style="padding:2px 9px;border-radius:5px;${(i === 1) === chat ? "background:var(--raised);color:var(--fg)" : "color:var(--dim)"}">${x}</span>`).join("")}</div>`;
+const paneBar = (title, path, { icons = false, on = [], tools = true } = {}) => `<div class="row head" style="height:38px;padding:0 8px 0 12px;gap:8px;font-size:12.5px;white-space:nowrap">${L("claude", 14)}<span style="font-weight:550">${title}</span>${path ? `<span class="d trunc">${path}</span>` : ""}<div class="f1"></div>${spin}${tools ? ["split-right", "split-down", "zoom", "close"].map((n) => I(n, "width:13px;height:13px;color:var(--dim)")).join("") : ""}${cliChat(true)}${icons ? panelIcons(on) : ""}</div>`;
+const CLAUDE = "#D97757";
+const chatBody = (compact = false) => `<div class="col" style="gap:${compact ? 10 : 13}px;padding:${compact ? "12px 14px" : "16px 18px"};font-size:13px;line-height:19px">
+  <div style="align-self:flex-end;max-width:82%;background:var(--raised);border-radius:14px;padding:8px 13px">make checkout one page, and keep the address autocomplete working</div>
+  <div>I'll fold the three steps into one page and keep the autocomplete on the address field.</div>
+  <div class="row d" style="gap:6px;font-size:12px">${I("chevron-right", "width:11px;height:11px")}4 steps <span style="opacity:.7">· Read Checkout.tsx, ran the tests</span></div>
+  <div class="col" style="border:1px solid var(--border);border-radius:10px;overflow:hidden;background:var(--chrome)">
+    <div class="row" style="height:30px;padding:0 11px;gap:7px;font-size:12px;border-bottom:1px solid var(--border)">${I("file", "width:12px;height:12px;color:var(--dim)")}<span>Checkout.tsx</span><span class="g">+38</span><span class="r">−61</span></div>
+    <div class="mono" style="font-size:11px;line-height:17px;padding:6px 0">${[["r", "−  &lt;Step n={1}&gt;&lt;Address /&gt;&lt;/Step&gt;"], ["r", "−  &lt;Step n={2}&gt;&lt;Payment /&gt;&lt;/Step&gt;"], ["g", "+  &lt;OnePage&gt;"], ["g", "+    &lt;Address autocomplete /&gt;"], ["g", "+    &lt;Payment /&gt;"]].slice(0, compact ? 4 : 5).map(([c, l]) => `<div class="${c}" style="padding:0 11px;background:${c === "g" ? "rgba(124,201,138,.08)" : "rgba(239,107,107,.08)"}">${l}</div>`).join("")}</div></div>
+  ${compact ? "" : `<div>Done: <b class="g" style="font-weight:600">48 passed</b>. It's live in the Preview, web and iOS.</div>`}
+  <div class="row" style="gap:8px;font-size:12.5px"><span style="color:${CLAUDE};font-size:15px">✻</span><span style="color:${CLAUDE};font-weight:600" class="mono">Tinkering…</span><span class="d">1m 12s · ↓ 6.8k tokens</span></div>
+</div>`;
+const replyBox = ({ dictating = false } = {}) => `<div class="col" style="margin:0 12px;border-radius:14px;border:1px solid ${dictating ? "rgba(79,227,255,.45)" : "var(--border)"};background:var(--chrome);padding:10px 12px 8px;gap:9px;${dictating ? "box-shadow:0 0 24px rgba(59,232,255,.18)" : ""}">
+  <div style="font-size:13px;${dictating ? "" : "color:var(--dim)"}">${dictating ? "now add Apple Pay" : "Reply…"}</div>
+  <div class="row" style="gap:10px;color:var(--muted);font-size:12px;white-space:nowrap">${I("paperclip", "width:13px;height:13px")}${dictating ? `<div style="width:22px;height:22px;border-radius:11px;background:#4fe3ff;display:flex;align-items:center;justify-content:center">${I("mic", "width:12px;height:12px;color:#04141c")}</div>` : I("mic", "width:13px;height:13px")}<span class="row" style="gap:4px">${I("shield", "width:12px;height:12px")}Auto</span><div class="f1"></div><span>Opus 5.5</span><span class="row" style="gap:4px">${I("gauge", "width:12px;height:12px")}High</span><div style="width:24px;height:24px;border-radius:12px;background:#e8e9ec;display:flex;align-items:center;justify-content:center">${I("square", "width:9px;height:9px;color:#111")}</div></div>
+</div>`;
+const details = (folder = true) => `<div class="row d" style="height:30px;padding:0 16px;gap:12px;font-size:11.5px;white-space:nowrap">${folder ? `${I("folder", "width:12px;height:12px")}~/code/storefront` : ""}<span class="row" style="gap:4px">${I("git-branch", "width:12px;height:12px")}checkout</span><div class="f1"></div>context 42% · 84k<span class="row" style="gap:4px">${I("clock", "width:12px;height:12px")}cache 52m</span></div>`;
+const toggle = (on) => `<div style="width:28px;height:16px;border-radius:8px;flex:none;position:relative;background:${on ? "var(--accent)" : "#3a3d44"}"><div style="position:absolute;top:2px;${on ? "right:2px" : "left:2px"};width:12px;height:12px;border-radius:6px;background:#fff"></div></div>`;
+
 const scenes = {
   hero: () => `<div class="stage"><div class="grid"></div>
     <div style="position:absolute;left:56px;top:40px;right:56px">
@@ -147,44 +171,29 @@ const scenes = {
         <div class="ssj" style="font-size:104px"><div class="title" style="font-size:inherit">Over9k</div><svg viewBox="0 0 100 40" preserveAspectRatio="none"><polyline points="2,8 9,14 6,17 14,24"/><polyline points="93,4 87,11 91,13 84,21"/><polyline points="97,30 90,27 92,33 85,36"/><polyline points="40,1 44,5 41,7 46,10" style="opacity:.7"/></svg></div>
         <div class="bene" style="font-size:40px;line-height:1.05">Maximise your agentic <b>productivity</b><br>and <b class=au>visibility</b>.</div>
       </div>
-      <div class="row" style="flex-wrap:wrap;gap:7px;margin-top:18px">
-        ${["Agents, subagents &amp; where they work", "Model, effort &amp; context", "GitHub at a glance", "Launcher &amp; switcher", "Local LLMs", "Session timeline", "Tokens per prompt", "Clear + recap", "Agentic to-dos", "Usage bars", "Custom options", "One-click updates"].map((t) => `<div class="tag2" style="height:29px;font-size:14px;padding:0 11px">${t}</div>`).join("")}
-        ${["iOS/Android simulator &amp; web preview", "Your logo", "Translucent", "Collapsed mode"].map((t) => `<div class="tag2 new" style="height:29px;font-size:14px;padding:0 11px">${t}</div>`).join("")}
-        <div class="tag2 new" style="height:29px;font-size:14px;padding:0 11px">${I("mic", "width:14px;height:14px;color:#4fe3ff")}Superwhisper option</div>
+      <div class="row" style="flex-wrap:wrap;gap:6px;margin-top:18px">
+        ${["Agents, subagents &amp; where they work", "Model, effort &amp; context", "GitHub at a glance", "Launcher &amp; switcher", "Local LLMs", "Session timeline", "Tokens per prompt", "Clear + recap", "Agentic to-dos", "Usage bars", "Custom options", "One-click updates"].map((t) => `<div class="tag2" style="height:27px;font-size:13px;padding:0 10px">${t}</div>`).join("")}
+        ${["iOS/Android simulator &amp; web preview", "Your logo", "Collapsed mode"].map((t) => `<div class="tag2" style="height:27px;font-size:13px;padding:0 10px">${t}</div>`).join("")}
+        <div class="tag2" style="height:27px;font-size:13px;padding:0 10px">${I("mic", "width:14px;height:14px;color:#4fe3ff")}Superwhisper option</div>
+        ${["Chat view", "Skills, plugins &amp; MCP"].map((t) => `<div class="tag2 new" style="height:27px;font-size:13px;padding:0 10px">${t}</div>`).join("")}
       </div>
     </div>
     <div style="position:absolute;left:56px;top:272px;-webkit-mask:linear-gradient(to bottom,#000 0,#000 448px,transparent 490px)">
       <div class="card row" style="width:1088px;height:600px;align-items:stretch;background:rgba(17,18,22,.92)">
         <div style="width:266px;flex:none;overflow:hidden;border-right:1px solid rgba(255,255,255,.07)" class="glass">
-          <div class="row head" style="border:0;gap:8px"><div style="width:22px;height:22px;border-radius:6px;background:#ffc93a;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:12px;color:#fff">N</div><b style="letter-spacing:-.3px">northwind</b><div style="width:1px;height:14px;background:rgba(255,255,255,.2)"></div><span class="m">Herdr</span><div class="f1"></div>${I("panel-left", "color:var(--dim)")}</div>
+          <div class="row head" style="border:0;gap:8px"><div style="width:22px;height:22px;border-radius:6px;background:#ffc93a;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:10.5px;letter-spacing:-.4px;color:#081022">9k</div><b class="title" style="font-size:16px;letter-spacing:-.4px;background:linear-gradient(115deg,#3be8ff 0%,#9ef6ff 30%,#ffffff 48%,#ffe680 64%,#ffb800 100%);-webkit-background-clip:text;filter:none">Over9k</b><div style="width:1px;height:14px;background:rgba(255,255,255,.2)"></div><span class="m">Herdr</span><div class="f1"></div>${I("panel-left", "color:var(--dim)")}</div>
           ${sidebarMock().replace(/^[\s\S]*?<\/div>\s*<div class="row" style="height:30px/, '<div class="col"><div class="row" style="height:30px')}
         </div>
         <div class="col f1" style="padding:8px;gap:8px;min-width:0">
-          <div class="row" style="gap:6px;height:30px;font-size:12.5px;white-space:nowrap">
-            <div class="row" style="gap:7px;height:30px;padding:0 11px;border-radius:7px;background:var(--raised)">${L("claude", 14)}Checkout redesign${spin}</div>
-            <div class="row m" style="gap:7px;padding:0 9px">${L("codex", 14)}Payment webhook${dot("var(--blocked)")}</div>
-            <div class="f1"></div>
-            <div class="row" style="gap:5px;padding:0 9px;height:30px;border-radius:7px;background:var(--raised)">${I("circle-check", "width:13px;height:13px")}To-do</div>
-            <div class="row m" style="gap:5px;padding:0 8px">${I("timeline", "width:13px;height:13px")}Timeline</div>
-            <div class="row" style="gap:5px;padding:0 9px;height:30px;border-radius:7px;background:var(--raised)">${I("preview", "width:13px;height:13px")}Preview</div>
-          </div>
           <div class="row f1" style="gap:8px;align-items:stretch;min-height:0">
-            <div class="card col" style="width:372px;flex:none;background:var(--bg);border-color:rgba(138,180,255,.5);position:relative">
-              <div class="row head" style="height:36px;font-size:12.5px">${L("claude", 14)}Claude Code<span class="d">~/code/storefront</span><div class="f1"></div>${spin}</div>
-              <div class="mono" style="padding:12px 14px;font-size:12.5px;line-height:21px">
-                <div style="background:#26282e;border-radius:6px;padding:5px 9px;margin-bottom:8px">❯ make checkout one page, and keep the address autocomplete working</div>
-                <div><span class="g">●</span> I'll fold the three steps into one page.</div>
-                <div><span class="g">●</span> <b>Update</b>(src/checkout/Checkout.tsx)</div><div class="d">  ⎿ 38 additions and 61 removals</div>
-                <div><span class="g">●</span> <b>Task</b>(Audit the cart tests)</div><div class="d">  ⎿ Running in the background</div>
-                <div><span class="g">●</span> <b>Bash</b>(npm test -- checkout)</div><div class="d">  ⎿ <span class="g">48 passed</span>, 0 failed (9.2s)</div>
-                <div><span class="g">●</span> Done. It's live in the Preview, web and iOS.</div></div>
-              <div class="row" style="margin:6px 14px;height:40px;padding:0 14px 0 6px;gap:10px;border-radius:20px;background:rgba(30,30,38,.95);border:1px solid rgba(255,255,255,.14);align-self:flex-start;box-shadow:0 0 24px rgba(59,232,255,.2)">
-                <div style="width:28px;height:28px;border-radius:14px;background:#4fe3ff;display:flex;align-items:center;justify-content:center">${I("mic", "width:14px;height:14px;color:#04141c")}</div>
-                <div class="row" style="gap:2px;height:20px">${[6, 12, 18, 10, 20, 14, 8, 16, 12, 6].map((h) => `<i style="display:block;width:2.5px;height:${h}px;border-radius:2px;background:#fff"></i>`).join("")}</div>
-                <span style="font-size:13px">“now add Apple Pay”</span></div>
+            <div class="card col" style="width:392px;flex:none;height:452px;align-self:flex-start;background:var(--bg);border-color:rgba(138,180,255,.5)">
+              ${paneBar("Checkout redesign", "", { tools: false })}
+              ${chatBody(true)}<div class="f1"></div>
+              ${replyBox({ dictating: true })}${details(false)}
             </div>
             <div class="col f1" style="gap:8px;min-width:0">
-              ${splitPanel("height:360px", { poly: "57% 0,100% 0,100% 100%,57% 100%", line: [57, 0, 57, 100], pw: 144, pos: "right:20px;bottom:2%", webAt: "right:calc(43% + 10px);top:52px", appAt: "left:calc(57% + 10px);top:48px", appAddr: false })}
+              <div class="row" style="height:24px;justify-content:flex-end">${panelIcons(["circle-check", "preview"])}</div>
+              ${splitPanel("height:330px", { poly: "57% 0,100% 0,100% 100%,57% 100%", line: [57, 0, 57, 100], pw: 144, pos: "right:20px;bottom:2%", webAt: "right:calc(43% + 10px);top:52px", appAt: "left:calc(57% + 10px);top:48px", appAddr: false })}
               <div class="card col" style="background:var(--chrome)">
                 <div class="row head" style="height:40px"><b style="font-weight:650">To-do</b><span class="pill">3 open</span><div class="f1"></div><span class="row" style="gap:4px;font-size:12px;color:var(--accent);background:var(--raised);padding:2px 7px;border-radius:5px">${I("log", "width:11px;height:11px")}Log</span><span class="row d" style="gap:4px;font-size:12px;margin-left:6px">${I("sync", "width:11px;height:11px")}Sync</span></div>
                 ${[["Make checkout one page", spin, ""], ["Add Apple Pay", "", "today"], ["Lighthouse score above 90", "", "@fri"]].map(([t, sp, w]) => `<div class="row todo" style="height:32px"><div class="ring"></div><span class="f1 trunc">${t}</span>${sp}<span class="d" style="font-size:11.5px">${w}</span></div>`).join("")}
@@ -196,6 +205,20 @@ const scenes = {
     </div>
   </div>`,
   sidebar: () => part("Sidebar", "Every project and every agent, <b>in one list</b>.", `<div class="mock" style="left:492.3px;top:53.8px;zoom:1.3">${sidebarMock()}</div>`),
+
+  chat: () => part("Chat view", "Any agent's session <b>as a chat</b>, a click from its CLI.", `<div class="mock" style="left:500px;top:46px;zoom:1.15"><div class="card col" style="width:480px;height:560px;background:var(--bg)">
+    ${paneBar("Checkout redesign", "~/code/storefront")}
+    ${chatBody()}<div class="f1"></div>
+    ${replyBox()}${details()}
+  </div></div>`),
+
+  extensions: () => part("Extensions", "Skills, plugins and MCP, <b class=au>a switch each</b>.", `<div class="mock" style="left:400px;top:62px;zoom:1.5"><div class="card col" style="width:368px;padding-bottom:8px">
+    <div class="row head" style="height:42px;gap:8px"><b style="font-weight:650">Extensions</b><div class="row seg" style="font-size:11.5px"><span style="padding:1px 8px;border-radius:5px;background:var(--raised)">Claude Code</span><span class="d" style="padding:1px 8px">Codex</span></div><div class="f1"></div><span class="btn2">Browse</span>${I("refresh", "width:13px;height:13px;color:var(--dim)")}</div>
+    <div class="row" style="gap:4px;padding:8px 10px 4px;font-size:12.5px">${[["Skills", 12], ["Plugins", 4, 1], ["MCP", 8]].map(([n, c, on]) => `<span style="padding:2px 8px;border-radius:6px;${on ? "background:var(--raised)" : "color:var(--muted)"}">${n} <span class="d">${c}</span></span>`).join("")}</div>
+    <div class="row" style="margin:6px 10px 6px;height:30px;padding:0 10px;border-radius:7px;background:var(--raised);font-size:12.5px;color:var(--dim)">Search plugins</div>
+    ${[["superpowers", "claude-plugins-official", "5.1.0", true, true, "Adds 14 skills, 3 commands"], ["cloudflare", "cloudflare", "1.4.2", true, false, ""], ["frontend-design", "claude-plugins-official", "1.0.0", false, false, ""], ["code-simplifier", "builtin", "", true, false, ""]].map(([n, m, v, on, up, about]) => `<div class="col" style="margin:0 6px;padding:7px 8px;border-radius:7px;gap:3px;${about ? "background:var(--hover)" : ""}"><div class="row" style="gap:8px;font-size:13px"><span style="${on ? "" : "color:var(--muted)"}">${n}</span><span class="d trunc f1" style="font-size:11.5px">${m}${v ? ` · ${v}` : ""}</span>${m === "builtin" ? "" : `${I("update", `width:13px;height:13px;color:${up ? "var(--accent)" : "var(--dim)"}`)}${I("uninstall", "width:13px;height:13px;color:var(--dim)")}`}${toggle(on)}</div>${about ? `<div class="m" style="font-size:11.5px">${about}</div>` : ""}</div>`).join("")}
+    <div class="row d" style="gap:6px;padding:8px 14px 0;margin-top:4px;border-top:1px solid var(--border);font-size:11.5px">Marketplaces: <span class="m">claude-plugins-official</span> · + Add · Update</div>
+  </div></div>`),
 
   launcher: () => part("Launcher", "Start, resume or run local, <b class=au>from one key</b>.", `<div class="mock" style="left:375.0px;top:69.4px;zoom:1.6"><div class="card col" style="width:330px;padding:6px 0 8px;background:var(--pop)">
     <div class="mhead">Start an agent</div>

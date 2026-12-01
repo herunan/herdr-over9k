@@ -47,6 +47,16 @@ recap, instead of paying to re-read the whole chat. And a chat you started
 anywhere can hand off to a new agent in the right project, so it becomes
 project work (turn that on in Options › Folders).
 
+#### Chat view: any session as a chat
+
+![Over9k Chat view](over9k/previews/chat-view.png)
+
+Comes with the Sidebar. One click on **CLI | Chat** in an agent's pane bar shows
+its session as a chat, like Claude's app: replies as they read, steps folded,
+files, pictures and diffs as cards. The reply box has your model, effort and mode,
+`/` and `@`, attachments and the mic; the details underneath show the folder, the
+branch, how full the context is and when the cache runs out. Click again for the CLI.
+
 ### [Launcher](over9k-launcher): start, resume, run local
 
 ![Over9k Launcher](over9k-launcher/preview.png)
@@ -94,6 +104,8 @@ replied, with the tokens it wrote. While the agent works, the time and tokens
 tick live, matching the CLI, and the header shows how full its context is.
 
 ### [Extensions](over9k-extensions): skills, plugins and MCP servers
+
+![Over9k Extensions](over9k-extensions/preview.png)
 
 Everything your agent can do beyond chatting, in one panel, for Claude Code or
 Codex. Read any skill without leaving Herdr. Browse the marketplaces' plugins,
