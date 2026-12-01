@@ -7,7 +7,7 @@
 // closes. The title bar links to the repo, to star it.
 
 import { View, div, svg, image } from "gpui-kit";
-import { v_flex, h_flex } from "gpui-base";
+import { v_flex, h_flex, ScrollHandle } from "gpui-base";
 import { FolderPick } from "./folder-pick.js";
 import { FilePick } from "./file-pick.js";
 import { makeLogo, dropLogo, logoView } from "./logo.js";
@@ -119,6 +119,7 @@ export default class SidebarOptions extends View {
     this.handle.focus();
     this.tab = "options";
     this.page = "folders"; // Options' page (PAGES)
+    this.spacesScroll = ScrollHandle.new(); // Setup's Spaces list (spacesGroup)
     this.claude = {}; // what ~/.claude/settings.json has of Over9k's (readClaude)
     this.readClaude();
     cx.timer.every(500, (cx) => { if (this.dirty) { this.dirty = false; cx.notify(); } });
@@ -269,8 +270,15 @@ export default class SidebarOptions extends View {
     return v_flex().flex_none()
       .child(group("Spaces", "Pinned ones stay in the sidebar."))
       .child(h_flex().px(4).pb(4).justify_end().child(button("pin-all", "Pin all", all, () => pin(found, true))))
-      .child(div().id("spaces-wrap").flex_none().on_scroll_wheel((_e, cx) => cx.stop_propagation()).child(
-        v_flex().id("spaces-list").h(200).flex_none().overflow_y_scrollbar().rounded(8).border_1().border_color(t.border).p(4)
+      // The wheel stops here only while the list is short of the end it's moving
+      // to; there, the page scrolls on. offset() already has this event's delta,
+      // and may be past the end until the next frame. delta.y > 0 is up.
+      // The border is the wrap's, or it scrolls away with the rows (198 + 2: the 200 it was).
+      .child(div().id("spaces-wrap").flex_none().rounded(8).border_1().border_color(t.border).overflow_hidden().on_scroll_wheel((e, cx) => {
+        const s = this.spacesScroll, y = s.offset().y, end = s.content_size().height - s.viewport_size().height;
+        if (e.delta.y > 0 ? y > 0 : e.delta.y < 0 && y < end - 1) cx.stop_propagation();
+      }).child(
+        v_flex().id("spaces-list").h(198).flex_none().overflow_y_scrollbar().track_scroll(this.spacesScroll).p(4)
           .children(found.map((d) => h_flex().id(`sp-${d}`).h(28).px(6).gap(10).items_center().rounded(6)
             .child(div().flex_1().min_w(0).truncate().text_color(t.foreground).child(d.split("/").pop()))
             .child(div().flex_none().text_size(11).text_color(t.dim).child((d.startsWith(home() + "/") ? `~${d.slice(home().length)}` : d).split("/").slice(0, -1).join("/")))
