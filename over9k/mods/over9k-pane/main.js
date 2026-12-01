@@ -109,6 +109,8 @@ export default class Pane extends View {
       && ((inTab.find((p) => p.zoomed) ?? inTab[0])?.pane === me.pane) && root?.traffic_lights ? (root.traffic_lights[0] + 64) / (settings().zoom || 1) : 10;
     // A chat pane stands for its agent's terminal: shown with its name and state.
     const ofChat = me.mod === "over9k-chat" ? chatTerminal(me.pane) : null;
+    // Options › Chat view off: an open chat goes back to its CLI.
+    if (ofChat && opts().chat === false) leaveChat(me.pane);
     const p = ofChat ? panes().find((x) => x.terminal === ofChat) ?? me : me;
     const terminal = ofChat ?? me.terminal;
     const agent = terminal ? agents().find((a) => a.address === terminal) : null;
@@ -138,7 +140,7 @@ export default class Pane extends View {
         .child(ofChat
           ? this.action(t, `ph-x-${pane}`, "close", () => { const tp = p.pane !== me.pane ? p.pane : null; run("pane.close", { pane }); if (tp) run("pane.close", { pane: tp }); })
           : this.button(t, `ph-x-${pane}`, "close", "pane.close", { pane })))
-      .when(Boolean(agent), (el) => el.child(this.toggle(t, pane, terminal, Boolean(ofChat))))
+      .when(Boolean(agent) && opts().chat !== false, (el) => el.child(this.toggle(t, pane, terminal, Boolean(ofChat))))
       .when(lead, (el) => el.child(div().w(1).h(16).flex_none().bg(t.border)).child(h_flex().flex_none().gap(1).items_center().children(panelButtons(t, this, { windowButtons: true }))));
   }
 }

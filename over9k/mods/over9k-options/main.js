@@ -16,7 +16,7 @@ import { props, closeOverlay, openOverlay, theme, shared, setShared, home, appHo
 
 export const DEFAULTS = { keepUpToDate: false, handoffRule: false, todos: true, todoLog: true, todoSync: false, timeline: true, extensions: true, preview: true, claudeStatus: false, agyStatus: false, todoFile: false, layout: "expanded", model: true, effort: true, context: true, since: true, cache: true, github: true, dirty: true, sync: true, prs: true, stars: true, issues: true,
   subModel: true, subEffort: true, subContext: true, subTime: true,
-  usage: true, usageClaude: true, usageCodex: true, usageGemini: true, checkUpdates: true, logo: null, askIdle: false, translucent: false, tabs: true,
+  usage: true, usageClaude: true, usageCodex: true, usageGemini: true, checkUpdates: true, logo: null, askIdle: false, translucent: false, tabs: true, chat: true,
   voice: false };
 // The To-do panel (over9k-todos) and the `todo` command agents use.
 const TODO_ITEMS = [
@@ -45,7 +45,7 @@ const SUB_ITEMS = [
   ["subTime", "Running for"],
 ];
 // Options' pages (the navigator on the left).
-const PAGES = [["folders", "Folders"], ["spaces", "Space rows"], ["agents", "Agent rows"], ["subs", "Subagent rows"], ["usage", "Usage"], ["todos", "To-do"], ["timeline", "Timeline"], ["extensions", "Extensions"], ["preview", "Preview"], ["voice", "Voice"], ["claude", "Session footers"], ["look", "Look"], ["logo", "Logo"]];
+const PAGES = [["folders", "Folders"], ["spaces", "Space rows"], ["agents", "Agent rows"], ["subs", "Subagent rows"], ["usage", "Usage"], ["todos", "To-do"], ["timeline", "Timeline"], ["extensions", "Extensions"], ["chat", "Chat view"], ["preview", "Preview"], ["voice", "Voice"], ["claude", "Session footers"], ["look", "Look"], ["logo", "Logo"]];
 // The usage section above Settings (over9k-usage): whether it shows, and which services.
 const USAGE_ITEMS = [
   ["usage", "Show usage", "Limits per service, above Settings"],
@@ -345,6 +345,9 @@ export default class SidebarOptions extends View {
     if (this.page === "extensions") return page
       .child(group("Extensions", "Your agents' skills, plugins and MCP servers, in the right panel: read them, install plugins from the marketplaces, sign in to servers.", true))
       .child(check(["extensions", "Extensions", "On: the Extensions button and panel. Off: both hidden"]));
+    if (this.page === "chat") return page
+      .child(group("Chat view", "An agent's session as a chat, in place of its terminal: CLI | Chat in its pane's bar.", true))
+      .child(check(["chat", "Chat view", "On: the CLI | Chat switch, the pane menu's Chat view and Cmd+Shift+M. Off: all hidden, and open chats go back to their CLI"]));
     if (this.page === "preview") return page
       .child(group("Preview", "What you're building, live: a web page in a browser of its own, or an iOS simulator or Android emulator. Beside the panes or in full, and you click, scroll and type in it.", true))
       .child(check(["preview", "Preview", "On: the Preview button and panel. Off: both hidden"]))

@@ -13,6 +13,9 @@ right next to them.
 - **See everything.** Every agent's status, model, context and last reply, with
   the subagents, background commands and hand-offs it started underneath, across
   all your projects and machines.
+- **Chat or CLI.** Any agent's session as a chat, like Claude's app: one
+  click in its pane's bar. Replies, files, pictures and diffs as they read; your
+  model, effort and mode; `/` and `@`, attachments, dictation, questions as buttons.
 - **Simulator & web preview.** An iOS/Android simulator or your web app, live
   beside the panes or in full. Click, tap, swipe and type in it.
 - **Never lose the thread.** Agentic to-dos your agents keep for you, a Timeline

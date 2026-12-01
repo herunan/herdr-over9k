@@ -311,6 +311,27 @@ export function helpTopics(view, t) {
           line(small("↓ 12k"), "Tokens it wrote, as the CLI counts them"),
           line(small("context"), "What it holds now (header)"),
         ]),
+      topic("Chat view",
+        frame(
+          h_flex().h(28).px(8).gap(8).items_center().text_size(12.5)
+            .child(logo("claude")).child(div().text_color(t.foreground).child("Fix the login bug")).child(div().flex_1())
+            .child(h_flex().p(2).gap(2).rounded(7).border_1().border_color(t.border).text_size(11.5)
+              .child(div().px(8).h(18).flex().items_center().text_color(t.dim).child("CLI"))
+              .child(div().px(8).h(18).flex().items_center().rounded(5).bg(t.raised).text_color(t.foreground).child("Chat"))),
+          h_flex().px(8).pt(6).justify_end().child(div().px(12).py(6).rounded(14).bg(t.raised).text_size(12.5).text_color(t.foreground).child("Why does login fail on Safari?")),
+          div().px(8).py(6).text_size(12.5).text_color(t.foreground).child("The cookie is set without SameSite. I fixed it in auth.ts."),
+          h_flex().px(8).gap(7).items_center().text_size(12).text_color(t.muted).child(chev()).child(div().child("3 steps · Edited auth.ts")),
+          h_flex().mx(8).my(6).px(10).h(30).gap(8).items_center().rounded(12).bg(t.raised).border_1().border_color(t.border).text_size(12).text_color(t.dim)
+            .child(div().flex_1().child("Reply…")).child(small("Opus 5.5")).child(small("High"))), [
+          note("An agent's session as a chat, like Claude's app, in place of its terminal"),
+          line(button("CLI | Chat"), "In its pane's bar; or Cmd+Shift+M, or right-click › Chat view"),
+          line(key("/  @"), "Commands and skills; the project's files"),
+          line(key("Ctrl+Enter"), "Send now (stops the agent first). Enter queues while it works"),
+          line(key("↑ ↓"), "Your earlier prompts"),
+          line(small("Opus 5.5"), "Model, effort (and Ultracode), mode. Picking a model or mode makes it new sessions' default"),
+          line(button("Needs you"), "Its questions and permission prompts, as buttons"),
+          note("Claude Code's conversation shows in full. Other agents show their live screen; sending, stopping and answering work for any. Turn it off in Options › Chat view"),
+        ]),
       topic("Extensions",
         frame(
           h_flex().h(28).px(8).gap(2).items_center().text_size(11.5).child(extTab("Skills", 12)).child(extTab("Plugins", 3)).child(extTab("MCP", 3, true)),
@@ -318,8 +339,9 @@ export function helpTopics(view, t) {
           extRow("Sunsama", t.ansi3, "claude.ai", "Authenticate", true),
           extRow("groceries", t.ansi1, "user", "Failed to connect")), [
           note("Your agent's skills, plugins and MCP servers. With Claude Code and Codex both here, the header picks one"),
-          line(key("Click"), "Read a skill, or open a plugin or server for its buttons"),
-          line(button("Install"), "Plugins from the marketplaces, most installed first. Type to search them"),
+          line(key("Click"), "Read a skill, or open a plugin or server"),
+          line(button("Browse"), "Find more: skills and plugins from the marketplaces, a new server, the marketplaces themselves"),
+          line(key("Switch"), "Turn a skill, plugin or server on or off (servers per folder)"),
           line(dot(t.ansi3), "Needs signing in: Authenticate opens a terminal tab that does it"),
           note("Restart running agents, or run /reload-plugins in them, to pick up a plugin you changed"),
         ]),

@@ -400,7 +400,7 @@ export default class Spaces extends View {
         if (c === "switcher") { this.trackRecent(); openOverlay({ mod: "over9k-switcher", kind: "dialog", width: 460, height: Math.min(520, 12 + 35 * Math.max(1, agents().length)) }); }
         if (c === "close-pane") { const f = focused(); if (f?.pane) closeAsk({ panes: [f.pane] }); }
         // Chat mode (over9k-chat): the focused agent as a chat, or a chat back to its terminal.
-        if (c === "chat") { const f = focused(); if (f?.pane) toggleChat(f.pane, agents().some((a) => a.address === f.terminal) ? f.terminal : null, cx); }
+        if (c === "chat" && (shared("sidebar.options") ?? {}).chat !== false) { const f = focused(); if (f?.pane) toggleChat(f.pane, agents().some((a) => a.address === f.terminal) ? f.terminal : null, cx); }
         cx.notify();
       }
     });
