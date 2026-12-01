@@ -640,9 +640,11 @@ export default class Extensions extends View {
       else {
         const markets = (a?.marketplaces ?? []).filter((m) => matches(q, m.name, m.repo, m.source));
         const have = new Set((a?.marketplaces ?? []).map((m) => (m.repo ?? "").toLowerCase()));
-        kids.push(heading("New marketplace", null));
+        kids.push(heading("Add marketplace", null));
         kids.push(v_flex().px(8).pb(6).gap(4)
-          .child(Input.new(this.market).h(28).px(9).rounded(7).bg(t.raised).text_size(12.5).text_color(t.foreground))
+          .child(h_flex().gap(6).items_center()
+            .child(div().flex_1().min_w(0).child(Input.new(this.market).h(28).px(9).rounded(7).bg(t.raised).text_size(12.5).text_color(t.foreground)))
+            .child(button("market-add-go", "Add", (cx) => this.addMarket(cx), { busy: this.busy["claude:mk:add"], strong: true })))
           .child(div().text_size(12).line_height("16px").text_color(t.dim).child(this.busy["claude:mk:add"] ?? "A GitHub owner/repo, a URL or a folder · Enter adds it")));
         for (const key of Object.keys(this.fail).filter((k) => k === "claude:mk:add")) kids.push(failLine(key));
         const sugg = SUGGESTED.filter((x) => !have.has(x.repo.toLowerCase()) && matches(q, x.repo, x.about));
