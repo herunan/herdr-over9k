@@ -365,7 +365,11 @@ def cc_models():
         # No catalog: the aliases, named as well as the ids allow.
         return [["opus", "Opus", SLOGAN["opus"], False], ["sonnet", "Sonnet", SLOGAN["sonnet"], False], ["haiku", "Haiku", SLOGAN["haiku"], False]]
     rev = {v: k for k, v in cat["aliases"].items()}
-    out = []
+    # First, as in Claude Code: "Default (recommended)", the model it picks for you
+    # (/model default clears your pick; that model's own row is ticked meanwhile).
+    dmid = cat["aliases"].get("opus")
+    dm = cat["models"].get(dmid) or {}
+    out = [["default", "Default (recommended)", " · ".join(x for x in (dm.get("name") or (dmid and model_name(dmid)), SLOGAN["opus"]) if x), False, None]]
     for mid in cat["order"]:
         m = cat["models"][mid]
         fam = (m.get("runtime") or {}).get("family") or (m.get("short_name") or "").lower()

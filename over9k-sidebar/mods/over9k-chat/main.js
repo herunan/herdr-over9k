@@ -970,7 +970,7 @@ export default class Chat extends View {
     // Kept well inside the space above the chip: taller, and the window's edge
     // would cut off its end instead of letting it scroll there.
     const room = Math.max(140, Math.min(380, (this.height ?? 700) - 300));
-    const items = v_flex().id(`menu-${field}-list`).h(Math.min(room, this.menuHeight(c, field))).min_h(0).overflow_y_scrollbar().gap(1).pb(2)
+    const items = v_flex().id(`menu-${field}-list`).h(Math.min(room, this.menuHeight(c, showMore))).min_h(0).overflow_y_scrollbar().gap(1).pb(2)
       .on_scroll_wheel((_e, cx) => cx.stop_propagation())
       .children(main.map((o) => row(`opt-${field}-${o[0]}`, o[1], o[2], isNow(o), (cx) => this.change(field, o[0], cx))))
       .when(more.length > 0, (el) => el
@@ -989,10 +989,12 @@ export default class Chat extends View {
   }
 
   // How tall a menu's rows are all together (so a short list isn't padded out).
-  menuHeight(c, field) {
-    const rows = c.options.filter((o) => !o[3]).length + (c.options.some((o) => o[3]) ? 1 + (this.moreModels ? c.options.filter((o) => o[3]).length : 0) : 0);
-    const tall = c.options.some((o) => o[2]) ? 44 : 30;
-    return rows * (tall + 1) + (c.toggle ? 7 + 45 : 0) + 4;
+  // "More models" counts open when it shows open (the model in use is in it), and a
+  // row without a line under it (Mythos) is shorter: otherwise the list's end is cut.
+  menuHeight(c, showMore) {
+    const more = c.options.filter((o) => o[3]);
+    const shown = [...c.options.filter((o) => !o[3]), ...(showMore ? more : [])];
+    return shown.reduce((h, o) => h + (o[2] ? 44 : 30) + 1, 0) + (more.length ? 31 : 0) + (c.toggle ? 7 + 45 : 0) + 4;
   }
 
   // A switch beside a detail's choices (Ultracode beside effort): its command for on or off.
