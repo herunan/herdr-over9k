@@ -14,6 +14,7 @@
 # to locations.json and spaces.json next to this script.
 # Windows (Git's sh): folders as C:/Users/me, not /c/Users/me. Herdr can't start a
 # terminal in the latter, and Over9k lists folders in the former. A no-op elsewhere.
+[ -x /usr/bin/cygpath ] && command -v jq >/dev/null 2>&1 && jq() { command jq -b "$@"; } # Windows: jq.exe ends its lines with CR LF, and $(...) would keep the CR
 WIN=""; command -v cygpath >/dev/null 2>&1 && { WIN=1; HOME=$(cygpath -m "$HOME"); }
 mixed() { if [ -n "$WIN" ] && [ -n "$1" ]; then cygpath -m "$1"; else echo "$1"; fi; }
 DATA="$HOME/.local/share/over9k"

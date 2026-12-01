@@ -47,7 +47,13 @@ export const shared = (key) => {
 };
 
 // A script run here (sh -c) sees its home in that form too, so what it prints
-// from $HOME (find "$HOME", ~ opened up) needs no fixing after.
-const HOME = 'command -v cygpath >/dev/null 2>&1 && HOME=$(cygpath -m "$HOME"); ';
+// from $HOME (find "$HOME", ~ opened up) needs no fixing after. Git's own find
+// and sort too (under Herdr, Windows' find.exe and sort.exe come first), and jq
+// without the CR LF that jq.exe ends its lines with ($(...) would keep the CR).
+// Its arguments go coded, to be opened up there by printf %b: Git's sh globs
+// what a Windows program hands it, so {"a":1} or a * would arrive as nothing.
+const PRE = 'command -v cygpath >/dev/null 2>&1 && { HOME=$(cygpath -m "$HOME"); PATH="/usr/bin:$PATH"; command -v jq >/dev/null 2>&1 && jq() { command jq -b "$@"; }; }; '
+  + 'for a; do shift; set -- "$@" "$(printf %b "$a")"; done; ';
+const coded = (a) => String(a).replace(/[^A-Za-z0-9_.:@=+,\/\u0080-\uffff-]/g, (c) => `\\0${c.charCodeAt(0).toString(8).padStart(3, "0")}`);
 export const exec = (command, args, ...options) =>
-  exec0(command, win() && command === "sh" && args?.[0] === "-c" && !options[0]?.on ? ["-c", HOME + args[1], ...args.slice(2)] : args, ...options);
+  exec0(command, win() && command === "sh" && args?.[0] === "-c" && !options[0]?.on ? ["-c", PRE + args[1], ...args.slice(2, 3), ...args.slice(3).map(coded)] : args, ...options);
