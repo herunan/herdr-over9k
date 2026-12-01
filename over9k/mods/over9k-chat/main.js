@@ -58,7 +58,9 @@ function readScreen(text) {
   // Codex's "• Working (12s • esc to interrupt)".
   const back = [...lines].reverse();
   const live = back.find((l) => /\(\s*(?:\d+h\s*)?(?:\d+m\s*)?\d+s\s*[·•)]/.test(l))
-    ?? back.find((l) => /esc to interrupt/.test(l) && !/mode|⏵|▸▸|shift\+tab/i.test(l));
+    ?? back.find((l) => /esc to interrupt/.test(l) && !/mode|⏵|▸▸|shift\+tab/i.test(l))
+    // Any spinner line, timer or not: "✻ Waiting for 1 background agent to finish".
+    ?? back.find((l) => /^\s*[·✢✳✶✻✽*]\s+\S.*(…|\.\.\.|finish)/.test(l));
   // A question: the last block with a picked choice (❯ or ›) in it.
   const tail = lines.slice(-40);
   const at = tail.map((l) => /^\s*[❯›>]\s+\S/.test(l)).lastIndexOf(true);
