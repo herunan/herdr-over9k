@@ -69,6 +69,8 @@ export class FolderPick {
     const drives = this.win && p === "/";
     let up = p === "/" || p === "~" ? null : p.replace(/\/[^/]*$/, "") || (p.startsWith("~") ? "~" : "/");
     if (this.win && up) up = /^[A-Z]:\/$/.test(p) ? "/" : mixed(up); // above a drive: the drives
+    // Above home, the folder it's in (this computer's: another's home isn't known here).
+    if (p === "~" && !this.machine && this.home) up = this.home.replace(/\/[^/]*$/, "").replace(/^([A-Z]:)$/, "$1/") || "/";
     const button = (id, text, primary, fn) => h_flex().id(id).h(28).px(9).flex_none().rounded(6).items_center().cursor_pointer()
       .border_1().border_color(primary ? t.solid : t.input).bg(primary ? t.solid : t.raised)
       .text_size(12).text_color(primary ? t.solid_foreground : t.foreground).hover((s) => s.opacity(0.88))
