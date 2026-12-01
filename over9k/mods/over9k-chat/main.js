@@ -200,6 +200,13 @@ export default class Chat extends View {
     // Superwhisper on this Mac: the reply box gets a mic.
     if (window()?.platform === "macos")
       exec("test", ["-d", "/Applications/superwhisper.app"]).then((r) => { this.whisper = r?.code === 0; cx.notify(); }).catch(() => null);
+    // Superwhisper's push-to-talk key, as it stores it (a macOS keycode): which
+    // modifier lights the mic while held. Herdr can't tell left from right.
+    if (window()?.platform === "macos")
+      exec("defaults", ["read", "com.superduper.superwhisper", "KeyboardShortcuts_pushToTalk"]).then((r) => {
+        const code = +(/"carbonKeyCode\\?"\s*:\s*(\d+)/.exec(r?.stdout ?? "")?.[1] ?? NaN);
+        this.talkKey = { 54: "platform", 55: "platform", 58: "alt", 61: "alt", 59: "control", 62: "control", 56: "shift", 60: "shift", 63: "function" }[code] ?? null;
+      }).catch(() => null);
     this.refresh(cx);
     cx.timer.every(1500, (cx) => this.tick(cx));
   }
@@ -432,7 +439,9 @@ export default class Chat extends View {
   // Superwhisper's own push-to-talk (here right Cmd, held): the mic shows it
   // recording while Cmd is held on its own past a moment (not Cmd+C and the like).
   modifiers(e, cx) {
-    const cmd = e.modifiers?.platform && !e.modifiers.shift && !e.modifiers.control && !e.modifiers.alt;
+    // Superwhisper's key held on its own (no other modifier: not Cmd+C and the like).
+    const k = this.talkKey, m = e.modifiers ?? {};
+    const cmd = Boolean(k) && m[k] && ["platform", "alt", "control", "shift", "function"].every((x) => x === k || !m[x]);
     if (cmd && !this.cmdAt) {
       this.cmdAt = Date.now();
       const n = this.cmdAt;
