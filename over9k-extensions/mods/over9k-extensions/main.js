@@ -550,6 +550,11 @@ export default class Extensions extends View {
       return true;
     };
 
+    // In Browse, what to do after installing comes first.
+    if (this.browse && this.notice) kids.push(h_flex().id("browse-notice").my(4).px(10).py(6).gap(8).items_center().rounded(8)
+      .bg(wash(t.accent, "1f") ?? t.raised).text_size(12).text_color(t.foreground)
+      .child(div().flex_1().min_w(0).whitespace_normal().child("Installed. Restart running agents, or run /reload-plugins in them, to pick it up."))
+      .child(close("browse-notice-x", () => { this.notice = false; })));
     if (missing) kids.push(dim(`${LABEL[agent]} isn't installed on this computer`));
     else if (this.tab === "skills" && !waiting("skills")) {
       const a = A("skills");
@@ -586,6 +591,7 @@ export default class Extensions extends View {
       if (this.browse && agent === "claude") {
         const found = catalog.filter((s) => matches(q, s.name, s.description, s.plugin, s.pluginDescription));
         kids.push(heading("In the marketplaces", catalog.length));
+        if (a?.elsewhere) kids.push(dim(`Skills in plugins not installed yet. ${a.elsewhere} more plugins are hosted outside their marketplace: find them under Plugins; their skills show once installed.`));
         if (!found.length) kids.push(dim(q ? "No skill in the marketplaces matches" : "Nothing more to add"));
         for (const s of found) {
           const key = `${agent}:c:${s.path}`, i = reg(key, (cx) => this.read(s, cx)), pk = `${agent}:a:${s.plugin}`;
@@ -599,7 +605,6 @@ export default class Extensions extends View {
             .when(Boolean(s.description), (el) => el.child(twoLines(s.description))));
           if (this.fail[pk]) kids.push(failLine(pk));
         }
-        if (a?.elsewhere) kids.push(dim(`${a.elsewhere} more plugins are hosted outside their marketplace: their skills show here once installed (Plugins › Browse).`));
       }
     } else if (this.tab === "markets" && !waiting("plugins")) {
       // Where plugins (and their skills) come from: add one, update or remove it.
@@ -700,6 +705,9 @@ export default class Extensions extends View {
         const avail = mine ? a?.available ?? [] : [];
         if (!mine) kids.push(dim(`Browse and install ${LABEL[agent]}'s plugins with /plugins in ${LABEL[agent]}.`));
         else kids.push(heading("In the marketplaces", null, this.loading.plugins ? div().text_color(t.dim).child(q ? "Searching…" : "Loading…") : null));
+        if (mine && avail.length && a?.total != null) kids.push(h_flex().px(8).pb(4).gap(8).items_center().text_size(11.5).text_color(t.dim)
+          .child(div().child(`Showing ${thousands(avail.length)} of ${thousands(a.total)}${q ? "" : ", most installed first"}`))
+          .when(a.total > avail.length, (el) => el.child(link("catalog-more-top", "Show more", (cx) => { this.limit = avail.length + PAGE; this.load("plugins", cx); }))));
         if (mine && !avail.length) kids.push(dim(q ? "No plugin in the marketplaces matches" : "Nothing more to install"));
         for (const p of avail) {
           const key = `${agent}:a:${p.id}`, i = reg(key, toggle(key), true), on = this.open === key;
@@ -717,16 +725,15 @@ export default class Extensions extends View {
             .when(on && Boolean(p.version), (el) => el.child(div().text_size(11).text_color(t.dim).child(`Version ${p.version}`))));
           if (this.fail[key]) kids.push(failLine(key));
         }
-        if (avail.length && a?.total != null) kids.push(h_flex().px(8).py(6).gap(8).items_center().text_size(11.5).text_color(t.dim)
-          .child(div().child(`Showing ${thousands(avail.length)} of ${thousands(a.total)}`))
-          .when(a.total > avail.length, (el) => el.child(link("catalog-more", "Show more", (cx) => { this.limit = avail.length + PAGE; this.load("plugins", cx); }))));
+        if (avail.length && a?.total != null && a.total > avail.length) kids.push(h_flex().px(8).py(6).gap(8).items_center().text_size(11.5).text_color(t.dim)
+          .child(link("catalog-more", `Show more (${thousands(a.total - avail.length)} left)`, (cx) => { this.limit = avail.length + PAGE; this.load("plugins", cx); })));
         }
       }
     } else if (this.tab === "mcp" && !waiting("mcp")) {
       const a = A("mcp");
       problems("mcp", a);
       const list = this.browse ? [] : (a?.servers ?? []).filter((s) => matches(q, s.name, s.target, s.note, s.source));
-      if (this.browse) kids.push(heading("Add an MCP server", null));
+      if (this.browse) kids.push(heading("Add an MCP server", null), dim("A server you run or reach by URL. Many come with plugins instead: Plugins says what each adds."));
       if (!this.browse && a && !(a.servers ?? []).length) kids.push(dim("No MCP servers"));
       else if (!this.browse && !list.length && q) kids.push(dim("No server matches"));
       // Theme colours as the usage rows': green, amber, red; grey otherwise.
@@ -789,7 +796,7 @@ export default class Extensions extends View {
         .child(h_flex().gap(5)
           .child(button("server-add-go", "Add", (cx) => this.addServer(cx), { busy: this.busy[addKey], strong: true }))
           .child(button("server-add-cancel", "Cancel", () => { this.adding = null; delete this.fail[addKey]; }))));
-      if (this.browse) kids.push(dim("MCP servers also come with plugins: Plugins lists what each adds."));
+
       if (this.fail[addKey]) kids.push(failLine(addKey));
     }
     this.rows = rows;
