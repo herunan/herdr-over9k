@@ -119,7 +119,7 @@ $packageMods = Get-ChildItem (Join-Path $here "mods") -Directory
 if ($Uninstall) {
   Say "Removing Over9k from $HerdrHome"
   # Only what this install set up.
-  if ($sh -and (Get-Command jq -ErrorAction SilentlyContinue)) {
+  if ($sh) {
     if (Has "over9k-todos") { Setup @("todo", "off", $modsArg) | Out-Null }
     Setup @("cleanup") | Out-Null
   }
@@ -170,6 +170,12 @@ foreach ($m in $packageMods) {
     $target = Join-Path $dest $rel
     if ($m.Name -eq "over9k-new-menu" -and $rel -eq "servers.json" -and (Test-Path $target)) { return }
     New-Item -ItemType Directory -Force -Path (Split-Path $target) | Out-Null
+    # Scripts go in with LF line ends, whatever the checkout gave them (git's
+    # core.autocrlf): after a "\" sh takes CRLF as no line break, and commands split.
+    if ($_.Extension -in @(".sh", ".py")) {
+      [IO.File]::WriteAllText($target, ([IO.File]::ReadAllText($_.FullName) -replace "`r`n", "`n"), (New-Object Text.UTF8Encoding $false))
+      return
+    }
     Copy-Item $_.FullName $target -Force
   }
   # Files an earlier version had that this one doesn't (Herdr's own and what
@@ -231,6 +237,8 @@ if ($isLayout -and $claudeHere -and -not $NoClaude -and $sh -and (Ask "Set up Cl
     Setup @("todo", "on", $modsArg) | Out-Null
     Say "  Claude Code: to-do rule and todo command set up; its hook needs jq"
   }
+  $bin = Join-Path $env:USERPROFILE ".local\bin"
+  if (-not (($env:Path -split ';' | ForEach-Object { $_.TrimEnd('\') }) -contains $bin)) { Say "  Note: add $bin to your PATH so agents can run ``todo``." }
 }
 
 Say ""

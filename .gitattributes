@@ -1,0 +1,5 @@
+# Over9k's scripts run in sh, on Windows Git for Windows': checked out with CRLF
+# (core.autocrlf, Git for Windows' default) a "\" at a line's end no longer
+# continues it, and commands split in two. They stay LF everywhere.
+*.sh text eol=lf
+*.py text eol=lf

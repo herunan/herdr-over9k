@@ -13,7 +13,9 @@
 
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, TextView, TextareaState, Textarea, ScrollHandle, Popup } from "gpui-base";
-import { theme, exec, hc, home, appHome, agents, panes, focused, readTextFile, props, run, window, settings, checking, pickFiles, shared, setShared, layout } from "herdr";
+import { theme, hc, appHome, agents, readTextFile, props, run, window, settings, checking, pickFiles, setShared, layout } from "herdr";
+// Folders in one form on Windows (paths.js; over9k's, copied).
+import { exec, home, panes, focused, shared } from "./paths.js";
 import { chatPane, leaveChat, claim } from "./chat-mode.js";
 
 // Python 3 runs as "python3", else "python" (as on Windows): found once.

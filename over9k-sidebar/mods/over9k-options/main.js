@@ -7,12 +7,14 @@
 // closes. The title bar links to the repo, to star it.
 
 import { View, div, svg, image } from "gpui-kit";
-import { v_flex, h_flex } from "gpui-base";
+import { v_flex, h_flex, ScrollHandle } from "gpui-base";
 import { FolderPick } from "./folder-pick.js";
 import { FilePick } from "./file-pick.js";
 import { makeLogo, dropLogo, logoView } from "./logo.js";
 import { helpTopics } from "./help.js";
-import { props, closeOverlay, openOverlay, theme, shared, setShared, home, appHome, pickFolder, exec, machines, readTextFile, notify, layout } from "herdr";
+import { props, closeOverlay, openOverlay, theme, setShared, appHome, machines, readTextFile, notify, layout } from "herdr";
+// Folders in one form on Windows (paths.js; over9k's, copied).
+import { shared, home, pickFolder, exec, fix } from "./paths.js";
 
 export const DEFAULTS = { keepUpToDate: false, handoffRule: false, todos: true, todoLog: true, todoSync: false, timeline: true, extensions: true, preview: true, claudeStatus: false, agyStatus: false, todoFile: false, layout: "expanded", model: true, effort: true, context: true, since: true, cache: true, github: true, dirty: true, sync: true, prs: true, stars: true, issues: true,
   subModel: true, subEffort: true, subContext: true, subTime: true,
@@ -119,6 +121,7 @@ export default class SidebarOptions extends View {
     this.handle.focus();
     this.tab = "options";
     this.page = "folders"; // Options' page (PAGES)
+    this.spacesScroll = ScrollHandle.new(); // Setup's Spaces list (spacesGroup)
     this.claude = {}; // what ~/.claude/settings.json has of Over9k's (readClaude)
     this.readClaude();
     // Voice: /superwhisper on|off in an agent also sets new agents' default
@@ -207,7 +210,7 @@ export default class SidebarOptions extends View {
     const where = m ? { ...(shared("over9k.remoteLocations")?.[m] ?? {}), ...(o.computers?.[m] ?? {}) } : shared("over9k.locations") ?? {};
     const save = (key, value) => m
       ? this.set("computers", { ...(o.computers ?? {}), [m]: { ...(o.computers?.[m] ?? {}), [key]: value } })
-      : this.set("locations", { ...(o.locations ?? {}), [key]: value });
+      : this.set("locations", { ...(o.locations ?? {}), [key]: fix(value) });
     // Change… opens a folder chooser under the row (type, click through, or
     // Browse… here): the same on every computer (folder-pick.js).
     const place = (key, text) => v_flex().flex_none()
@@ -260,7 +263,8 @@ export default class SidebarOptions extends View {
   // the + menu's lists; Pin all; Automatically scan for spaces adds the wider scan.
   spacesGroup(t, group, cx) {
     const pinned = new Set(shared("projects.pinned") ?? []);
-    const found = [...new Set([...(shared("projects.auto") ?? []), ...pinned, ...(this.more ?? [])])]
+    // Not home: it can't be pinned (over9k's dropHome).
+    const found = [...new Set([...(shared("projects.auto") ?? []), ...pinned, ...(this.more ?? [])])].filter((d) => d.replace(/\/+$/, "") !== home())
       .sort((a, b) => a.split("/").pop().localeCompare(b.split("/").pop(), undefined, { sensitivity: "base" }));
     const pin = (dirs, on) => {
       const p = new Set(shared("projects.pinned") ?? []), u = new Set(shared("projects.unpinned") ?? []);
@@ -275,8 +279,15 @@ export default class SidebarOptions extends View {
     return v_flex().flex_none()
       .child(group("Spaces", "Pinned ones stay in the sidebar."))
       .child(h_flex().px(4).pb(4).justify_end().child(button("pin-all", "Pin all", all, () => pin(found, true))))
-      .child(div().id("spaces-wrap").flex_none().on_scroll_wheel((_e, cx) => cx.stop_propagation()).child(
-        v_flex().id("spaces-list").h(200).flex_none().overflow_y_scrollbar().rounded(8).border_1().border_color(t.border).p(4)
+      // The wheel stops here only while the list is short of the end it's moving
+      // to; there, the page scrolls on. offset() already has this event's delta,
+      // and may be past the end until the next frame. delta.y > 0 is up.
+      // The border is the wrap's, or it scrolls away with the rows (198 + 2: the 200 it was).
+      .child(div().id("spaces-wrap").flex_none().rounded(8).border_1().border_color(t.border).overflow_hidden().on_scroll_wheel((e, cx) => {
+        const s = this.spacesScroll, y = s.offset().y, end = s.content_size().height - s.viewport_size().height;
+        if (e.delta.y > 0 ? y > 0 : e.delta.y < 0 && y < end - 1) cx.stop_propagation();
+      }).child(
+        v_flex().id("spaces-list").h(198).flex_none().overflow_y_scrollbar().track_scroll(this.spacesScroll).p(4)
           .children(found.map((d) => h_flex().id(`sp-${d}`).h(28).px(6).gap(10).items_center().rounded(6)
             .child(div().flex_1().min_w(0).truncate().text_color(t.foreground).child(d.split("/").pop()))
             .child(div().flex_none().text_size(11).text_color(t.dim).child((d.startsWith(home() + "/") ? `~${d.slice(home().length)}` : d).split("/").slice(0, -1).join("/")))
@@ -295,7 +306,8 @@ export default class SidebarOptions extends View {
     cx.notify();
     cx.spawn(async (cx) => {
       const r = await exec("sh", ["-c", MORE]).catch(() => null);
-      this.more = (r?.stdout ?? "").split("\n").filter((d) => d && d !== home() && !d.startsWith("/tmp/"));
+      // (Claude Code's sessions name their folders the Windows way: one form, once each.)
+      this.more = [...new Set((r?.stdout ?? "").split("\n").map(fix))].filter((d) => d && d !== home() && !d.startsWith("/tmp/"));
       this.scanning = false;
       cx.notify();
     });

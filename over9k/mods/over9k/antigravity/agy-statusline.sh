@@ -6,6 +6,7 @@
 # files Over9k keeps (~/.cache/over9k/agents/<HC_TERMINAL_ID>.json), which Over9k's
 # Spaces list shows after the agent's name. lastAt (for "3m") moves when the
 # output token count does.
+[ -x /usr/bin/cygpath ] && command -v jq >/dev/null 2>&1 && jq() { command jq -b "$@"; } # Windows: jq.exe ends its lines with CR LF, and $(...) would keep the CR
 in=$(cat)
 # Its title: agy's own, else its summary's (agy often sends null), as agy-title.sh.
 title=$(printf '%s' "$in" | sh "$(dirname "$0")/agy-title.sh")

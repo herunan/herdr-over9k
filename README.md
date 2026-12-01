@@ -226,8 +226,8 @@ add Git's tools to your PATH with `-AddGitToPath`). The macOS and Windows paths
 haven't been run there yet, so please report what doesn't work. Two extras read
 Linux's `/proc` and stay off elsewhere: finding Codex sessions, and listing
 Antigravity's subagents. Claude Code and Antigravity agents' details find
-their terminal through `/proc` on Linux and `ps` on macOS, and are left out on
-Windows.
+their terminal through `/proc` on Linux and `ps` on macOS. On Windows Claude
+Code's ask herdr-core for it, and Antigravity's are left out.
 
 ## Shortcuts
 
@@ -286,7 +286,8 @@ uninstall.
 
 For Claude Code, and only if you say yes, it sets up two things:
 - The to-do rule in `~/.claude/CLAUDE.md` (and in Codex's, Pi's and Kimi Code's `AGENTS.md`),
-  plus the `todo` command in `~/.local/bin`.
+  plus the `todo` command in `~/.local/bin` (on Windows also `todo.cmd`, for
+  PowerShell and cmd; put that folder on your PATH).
 - A hook that reminds agents when request logging is on.
 
 Both can be turned off again in Options. It never touches your Claude Code

@@ -2,7 +2,9 @@
 // over9k-close / over9k-menu (terminals and agents, not tabs).
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex, Popup } from "gpui-base";
-import { spaces, panes, agents, run, openOverlay, theme, window, shared, setShared, layout, settings, home, readTextFile, exec, checking } from "herdr";
+import { agents, run, openOverlay, theme, window, setShared, layout, settings, readTextFile, checking } from "herdr";
+// Folders in one form on Windows (paths.js; over9k's, copied).
+import { spaces, panes, shared, home, exec } from "./paths.js";
 import { plan, asks } from "./close-plan.js";
 import { agentTask } from "./agent-name.js";
 

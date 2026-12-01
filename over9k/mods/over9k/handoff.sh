@@ -12,11 +12,16 @@
 #                        Kimi Code's AGENTS.md)
 # Chats, Projects and this computer's spaces come from Over9k, which writes them
 # to locations.json and spaces.json next to this script.
+# Windows (Git's sh): folders as C:/Users/me, not /c/Users/me. Herdr can't start a
+# terminal in the latter, and Over9k lists folders in the former. A no-op elsewhere.
+[ -x /usr/bin/cygpath ] && command -v jq >/dev/null 2>&1 && jq() { command jq -b "$@"; } # Windows: jq.exe ends its lines with CR LF, and $(...) would keep the CR
+WIN=""; command -v cygpath >/dev/null 2>&1 && { WIN=1; HOME=$(cygpath -m "$HOME"); }
+mixed() { if [ -n "$WIN" ] && [ -n "$1" ]; then cygpath -m "$1"; else echo "$1"; fi; }
 DATA="$HOME/.local/share/over9k"
 tilde() { case "$1" in "$HOME") echo "~";; "$HOME"/*) echo "~${1#"$HOME"}";; *) echo "$1";; esac; }
 full() { case "$1" in "~") echo "$HOME" ;; "~/"*) echo "$HOME/${1#"~/"}" ;; *) echo "$1" ;; esac; }
-projects=$(full "$(jq -r '.projects // empty' "$DATA/locations.json" 2>/dev/null)"); [ -n "$projects" ] || projects="$HOME/Code"
-chats=$(full "$(jq -r '.chats // empty' "$DATA/locations.json" 2>/dev/null)"); [ -n "$chats" ] || chats="$HOME"
+projects=$(mixed "$(full "$(jq -r '.projects // empty' "$DATA/locations.json" 2>/dev/null)")"); [ -n "$projects" ] || projects="$HOME/Code"
+chats=$(mixed "$(full "$(jq -r '.chats // empty' "$DATA/locations.json" 2>/dev/null)")"); [ -n "$chats" ] || chats="$HOME"
 
 # The rule, between markers so it can be taken out again exactly.
 rule() {
@@ -78,8 +83,10 @@ done
 case "$to" in
   "~"|"~/"*) dir=$(full "$to") ;;
   /*) dir=$to ;;
+  [A-Za-z]:[\\/]*) if [ -n "$WIN" ]; then dir=$to; else dir="$projects/$to"; fi ;;
   *) dir="$projects/$to" ;;
 esac
+dir=$(mixed "$dir")
 dir=${dir%/}
 mkdir -p "$dir" || exit 1
 
@@ -102,7 +109,9 @@ case "$agent" in codex) name=Codex ;; pi) name=Pi ;; kimi) name=Kimi ;; *) name=
 
 if command -v herdr-app >/dev/null 2>&1 && herdr-app status >/dev/null 2>&1; then
   # Herdr runs here: its space on that folder, else a new one.
-  space=$(herdr-app ls | jq -r --arg d "$dir" '[.spaces[] | select(.machine == null and ((.folder // "") | rtrimstr("/")) == $d)][0].id // empty')
+  # (Windows: Herdr may say D:\x for D:/x, and capitals don't tell folders apart.)
+  space=$(herdr-app ls | jq -r --arg d "$dir" --arg w "$WIN" 'def same: if $w == "" then . else gsub("\\\\"; "/") | ascii_downcase end | rtrimstr("/");
+    [.spaces[] | select(.machine == null and ((.folder // "") | same) == ($d | same))][0].id // empty')
   argv=$(jq -nc --arg r "$DATA/resume.sh" --arg a "$agent" --arg m "$model" '["sh", $r, $a, "", $m, ""]')
   if [ -n "$space" ]; then
     herdr-app do space.select "$(jq -nc --arg s "$space" '{id: $s}')" >/dev/null

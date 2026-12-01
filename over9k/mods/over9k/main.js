@@ -13,7 +13,9 @@
 
 import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { spaces, machines, panes, agents, terminals, setAgentOrder, run, openOverlay, exec, hc, home, appHome, readTextFile, theme, shared, setShared, watchFolder, window, layout, notify, focused, nextCommand } from "herdr";
+import { machines, agents, setAgentOrder, run, openOverlay, hc, appHome, readTextFile, theme, setShared, watchFolder, window, layout, notify, nextCommand } from "herdr";
+// Folders in one form on Windows (paths.js), from Herdr, from scripts and from what's stored.
+import { spaces, panes, terminals, focused, home, shared, exec, fix } from "./paths.js";
 import { plan, asks, plural } from "./close-plan.js";
 import { codexTitle, agentTask, isCodex, sentenceCase } from "./agent-name.js";
 import { toggleChat, chatPane, chatTerminal } from "./chat-mode.js";
@@ -340,6 +342,7 @@ export default class Spaces extends View {
     // What was found on each, for the menus' Pin/Unpin (over9k-menu, over9k-new-menu).
     const autoOn = Object.fromEntries(Object.entries(this.remote).map(([m, f]) => [m, f.dirs ?? []]));
     if (JSON.stringify(autoOn) !== JSON.stringify(shared("projects.autoOn") ?? {})) setShared("projects.autoOn", autoOn);
+    this.shareRemote(this.remote);
     this.closedOpenOn = JSON.parse(localStorage.getItem("projects.closedOpenOn") ?? "{}");
     // Parked's order (its header's A–Z / Recent): by name, or last worked on first.
     // worked: "machine:folder" ("" for this computer) -> when it was last open here
@@ -571,7 +574,7 @@ export default class Spaces extends View {
       // Folders handed off to (handoff.sh lists them in "pin"): pinned, as the
       // menus' Pin does, so they stay listed.
       const p = await exec("sh", ["-c", 'f="$HOME/.local/share/over9k/pin"; [ -s "$f" ] || exit 0; mv "$f" "$f.$$" && cat "$f.$$" && rm -f "$f.$$"'], m ? { on: m } : {}).catch(() => null);
-      const handed = (p?.stdout ?? "").split("\n").map((d) => d.trim().replace(/\/+$/, "")).filter(Boolean);
+      const handed = (p?.stdout ?? "").split("\n").map((d) => (m ? d : fix(d)).trim().replace(/\/+$/, "")).filter(Boolean);
       if (handed.length) this.pinHanded(handed, m);
       // Another computer's rule, once its helpers are there (written again when its folders change).
       const sig = m && JSON.stringify(loc);
@@ -620,7 +623,7 @@ export default class Spaces extends View {
       // Lit while its other end is hovered, or the agent it belongs to (its row).
       const on = this.hoverLink?.visitor === address || this.hoverLink?.parent === address.split("|")[0];
       return lit(h_flex().id(`via-${address}`), on && { color: c })
-        .h(26).flex_none().pl(4).pr(8).gap(8).items_center().rounded(7).hover((s) => s.bg(t.hover))
+        .h(26).flex_none().pl(4).pr(8).gap(8).items_center().rounded(8).hover((s) => s.bg(t.hover))
         .on_hover((on, cx) => { if (on) this.hoverLink = { color: c, source: address }; else if (this.hoverLink?.source === address) this.hoverLink = null; cx.notify(); })
         .when(Boolean(click), (el) => el.on_click(click))
         .child(h_flex().flex_none().gap(4).items_center().child(div().w(16).flex_none()).child(icon))
@@ -1092,7 +1095,7 @@ export default class Spaces extends View {
   // started, and its session says where it is (claude-info.py). Only a linked
   // worktree is taken from there: a shell command's folder comes and goes.
   worksIn(address, cwd) {
-    const said = (this.info[address]?.cwd ?? "").replace(/\/+$/, "");
+    const said = (address.includes("/") ? this.info[address]?.cwd ?? "" : fix(this.info[address]?.cwd ?? "")).replace(/\/+$/, "");
     if (!said || said === cwd) return cwd;
     if (!this.tops.has(said)) this.wantTops?.add(said);
     return this.wts.has(this.tops.get(said)) ? said : cwd;
@@ -1142,7 +1145,7 @@ export default class Spaces extends View {
       // Its two lines sit close (tight line heights), with room above and below.
       // SSH'd elsewhere: lit while its row there is hovered, and hovering it lights that one (sshRows).
       const sshed = this.sshedTo(p.terminal, "self");
-      const row = lit(h_flex().id(`term-${p.terminal}`), this.hoverLink?.source === p.terminal && this.hoverLink).h(two ? 36 : 26).flex_none().pl(4 + indent).pr(8).gap(8).items_center().rounded(7)
+      const row = lit(h_flex().id(`term-${p.terminal}`), this.hoverLink?.source === p.terminal && this.hoverLink).h(two ? 36 : 26).flex_none().pl(4 + indent).pr(8).gap(8).items_center().rounded(8)
         .when(space.active && focusedHere(p) && !picked, (el) => el.bg(t.hover))
         .when(picked, (el) => el.bg(t.accent + "38"))
         .hover((s) => s.bg(t.hover))
@@ -1370,7 +1373,7 @@ export default class Spaces extends View {
       // Hovered: its row under the agent that started it lights up.
       return lit(h_flex().id(`visit-${k.address}`), (this.hoverLink?.visitor === k.address || this.hoverLink?.parent === k.parent) && { color: c })
         .on_hover((h, cx) => { if (h) this.hoverLink = { color: c, source: k.address }; else if (this.hoverLink?.source === k.address) this.hoverLink = null; cx.notify(); })
-        .h(26).flex_none().pl(4 + indent).pr(8).gap(8).items_center().rounded(7)
+        .h(26).flex_none().pl(4 + indent).pr(8).gap(8).items_center().rounded(8)
         .hover((s) => s.bg(t.hover)).on_mouse_down("left", (e, cx) => this.subClick(e, cx, `k:${k.address}`, () => own && !e?.modifiers?.alt ? this.goTo(own.pane)
           : this.showSub(k.address, false, this.helperTitle(k.address) || k.name || (ka && agentTask(ka, k.cwd)) || appName(ka) || k.program?.name || k.agent, e)))
         .child(h_flex().flex_none().gap(4).items_center()
@@ -1550,7 +1553,7 @@ export default class Spaces extends View {
       this.vis.push(key);
       this.subPicks.set(key, pick);
       return rails.reduce((el, x) => el.child(div().absolute().left(x - 0.75).top(0).bottom(0).w(1.5).bg(t.input)), h_flex().id(id).relative())
-        .h(22).flex_none().pl(indent + nest + 10).pr(8).gap(3).items_center().rounded(7).text_size(12)
+        .h(22).flex_none().pl(indent + nest + 10).pr(8).gap(3).items_center().rounded(8).text_size(12)
         .hover((s) => s.bg(t.hover))
         .when(this.sel.has(key), (el) => el.bg(t.accent + "38"))
         // Shown in place now (showSub): highlighted, as a focused row is.
@@ -1741,7 +1744,7 @@ export default class Spaces extends View {
         // that takes the mouse (wheel events, ~2 s a read), and typing in it lags (#14).
         // A command whose prompt has scrolled off keeps the name found before.
         const r = await hc(["read", p.terminal, "--lines", "0"]).catch(() => null);
-        const lines = (r?.stdout ?? "").split("\n").map((l) => /^\s*\u276f\s+(\S.*?)\s*$/.exec(l)?.[1]).filter(Boolean);
+        const lines = (r?.stdout ?? "").split("\n").map((l) => this.promptCommand(l)).filter(Boolean);
         const last = lines[lines.length - 1];
         if (last && last !== this.lastCmd[p.terminal]) { this.lastCmd[p.terminal] = last; changed = true; }
       }
@@ -1761,13 +1764,28 @@ export default class Spaces extends View {
     return mine.length > 0 && mine.every((p) => this.sel.has(`p:${p.pane}`));
   }
 
+  // The command typed at a prompt line, if it is one: Pure's "❯ cmd" on a line of its own;
+  // "D:\repo main ❯ cmd   23:22:21", a prompt on one line with the time on the right
+  // (Starship, Oh My Posh); PowerShell's own "PS D:\repo> cmd".
+  promptCommand(line) {
+    const pure = /^\s*\u276f\s+(\S.*?)\s*$/.exec(line)?.[1];
+    if (pure) return pure;
+    const typed = /\s\u276f {1,2}(\S.*?)\s*$/.exec(line)?.[1] ?? /^PS [^>]*> (\S.*?)\s*$/.exec(line)?.[1];
+    // Three spaces or more before the end: the prompt's right side, not the command.
+    return typed?.split(/\s{3,}/)[0];
+  }
+
   // The command a shell's title names, if any: Pure's "folder: cmd - prog" while
-  // it runs; "folder - fish" names none; any other title is taken as the command.
+  // it runs; "folder - fish", the shell's own path or "user@host:~/folder" names
+  // none; any other title is taken as the command.
   titleCommand(title, shell) {
     title = (title ?? "").trim();
     const running = /^[^:]*: (.+) [-\u2014\u2013] \S+$/.exec(title);
     if (running) return running[1].trim();
     if (!title || title === shell || title.endsWith(` ${shell}`)) return null;
+    // Windows titles a console with the program's path: "C:\Program Files\PowerShell\7\pwsh.exe".
+    const program = (path) => path.split(/[\\/]/).pop().replace(/\.exe$/i, "").toLowerCase();
+    if (shell && /[\\/]/.test(title) && program(title) === program(shell)) return null;
     // "user@host:~/folder", as many shells title themselves (another computer's): names nothing.
     if (/^[^@\s]+@[^:\s]+:\S*$/.test(title)) return null;
     return title;
@@ -1886,14 +1904,40 @@ export default class Spaces extends View {
       const all = { ...this.remote, ...found };
       const autoOn = Object.fromEntries(Object.entries(all).map(([m, f]) => [m, f.dirs ?? []]));
       if (JSON.stringify(autoOn) !== JSON.stringify(shared("projects.autoOn") ?? {})) setShared("projects.autoOn", autoOn);
-      const shown = Object.fromEntries(Object.entries(all).map(([m, f]) => [m, { chats: f.chats, projects: f.projects }]));
-      if (JSON.stringify(shown) !== JSON.stringify(shared("over9k.remoteLocations") ?? {})) setShared("over9k.remoteLocations", shown);
+      this.shareRemote(all);
       if (JSON.stringify(all) !== JSON.stringify(this.remote)) {
         this.remote = all;
         localStorage.setItem("remote.projects", JSON.stringify(all));
         cx.notify();
       }
     });
+  }
+
+  // Other computers' Projects, Chats and home, shared for over9k-options and the
+  // menus (home: so they never offer to pin it).
+  shareRemote(all) {
+    const shown = Object.fromEntries(Object.entries(all).map(([m, f]) => [m, { chats: f.chats, projects: f.projects, home: f.home }]));
+    if (JSON.stringify(shown) !== JSON.stringify(shared("over9k.remoteLocations") ?? {})) setShared("over9k.remoteLocations", shown);
+  }
+
+  // m: another computer (once its home is known).
+  isHome(d, m = null) {
+    const h = m ? this.remote?.[m]?.home : homeDir();
+    return Boolean(h) && (d ?? "").replace(/\/+$/, "") === h;
+  }
+
+  // Home is never a project (scanProjects leaves it out too): pinned, every
+  // folder under ~ would count as inside it, and assign would list a terminal
+  // at ~ under some other space made in ~. This is the one place that keeps it
+  // so: each render, before the lists are read, a pinned home comes off them,
+  // whatever pinned it. Nothing that pins has to test for home (the menus only
+  // leave out a Pin that would do nothing).
+  dropHome() {
+    const pinned = shared("projects.pinned") ?? [];
+    if (pinned.some((d) => this.isHome(d))) setShared("projects.pinned", pinned.filter((d) => !this.isHome(d)));
+    const on = shared("projects.on") ?? {};
+    const at = Object.keys(on).filter((m) => (on[m]?.pinned ?? []).some((d) => this.isHome(d, m)));
+    if (at.length) setShared("projects.on", { ...on, ...Object.fromEntries(at.map((m) => [m, { ...on[m], pinned: on[m].pinned.filter((d) => !this.isHome(d, m)) }])) });
   }
 
   // The project list: marked folders unless hidden, and pinned ones, by name.
@@ -2417,9 +2461,9 @@ export default class Spaces extends View {
       const connected = !m || machine?.state === "connected";
       const folded = this.folded.has(m);
       // The heading keeps the arrow (it folds on a click); its + gets the hand.
-      const head = h_flex().id(`machine-${m ?? "local"}`).h(31).flex_none().px(collapsed ? 2 : 8).gap(7).items_center().text_size(11.5).text_color(t.dim)
+      const head = h_flex().id(`machine-${m ?? "local"}`).h(31).flex_none().px(collapsed ? 2 : 8).gap(7).items_center().rounded(8).text_size(11.5).text_color(t.dim)
         // On the rail: its icon alone, centred (fainter when it's away), its name on hover.
-        .when(collapsed, el => el.justify_center().rounded(6).tooltip(`${m ?? "This computer"}${connected ? "" : " \u00b7 not connected"}${folded ? " \u00b7 folded" : ""}`).when(!connected, el => el.opacity(0.5)))
+        .when(collapsed, el => el.justify_center().tooltip(`${m ?? "This computer"}${connected ? "" : " \u00b7 not connected"}${folded ? " \u00b7 folded" : ""}`).when(!connected, el => el.opacity(0.5)))
         .hover(s => s.bg(t.hover))
         .on_click((_e, cx) => {
           folded ? this.folded.delete(m) : this.folded.add(m);
@@ -2839,7 +2883,7 @@ export default class Spaces extends View {
       .on_click((_e, cx) => { cx.stop_propagation(); this.closedSort = id; try { localStorage.setItem("projects.closedSort", id); } catch {} cx.notify(); })
       .child(label);
     const head = h_flex().id(`projects-closed-${m ?? "local"}`).h(26).flex_none().mt(6).px(collapsed ? 2 : 8).gap(7).items_center().text_size(11).text_color(t.dim)
-      .rounded(7).hover((s) => s.bg(t.hover))
+      .rounded(8).hover((s) => s.bg(t.hover))
       .on_click((_e, cx) => {
         if (m) {
           this.closedOpenOn[m] = !open;
@@ -2942,7 +2986,7 @@ export default class Spaces extends View {
     const says = { working: "working", blocked: "needs you", done: "done", idle: "idle" };
     return (this.frame.groups.get(key) ?? []).filter(({ p }) => byPane.get(p.pane) && this.passes(byPane.get(p.pane)) && !child(p.terminal)).map(({ p, space, tab }) => {
       const a = byPane.get(p.pane), prog = (a ?? p).program;
-      return h_flex().id(`rail-${p.terminal}`).h(24).flex_none().gap(3).items_center().justify_center().rounded(6).cursor_pointer()
+      return h_flex().id(`rail-${p.terminal}`).h(24).flex_none().gap(3).items_center().justify_center().rounded(8).cursor_pointer()
         .tooltip(`${agentName(a, tab, p.cwd)}${says[a.status] ? ` \u00b7 ${says[a.status]}` : ""}`)
         .when(space.active && focusedHere(p), (el) => el.bg(t.hover))
         .hover((s) => s.bg(t.hover))
@@ -2960,6 +3004,7 @@ export default class Spaces extends View {
     const t = theme();
     const collapsed = narrow();
     const sp = spaces();
+    this.dropHome();
     const ids = new Set(sp.map(p => p.id));
     const colors = shared("space.colors") ?? {};
     const kept = Object.fromEntries(Object.entries(colors).filter(([id]) => ids.has(id)));
@@ -3015,7 +3060,7 @@ export default class Spaces extends View {
         .children(list))
       // On its own (no Over9k footer in this window): its help and options here.
       .when(!collapsed && !hasMod(layout(), "over9k-footer"), (el) => el.child(h_flex().id("over9k-options-row").h(32).flex_none().mx(8).mb(6).px(8).gap(9)
-        .items_center().rounded(7).cursor_pointer().text_color(t.muted).border_t(1).border_color(t.border)
+        .items_center().rounded(8).cursor_pointer().text_color(t.muted).border_t(1).border_color(t.border)
         .hover((s) => s.bg(t.hover).text_color(t.foreground))
         .on_click(() => openOverlay({ mod: "over9k-options", kind: "dialog", width: 740, height: 600 }))
         .child(svg("mods/workspace-chrome/settings.svg").size(14).flex_none()).child("Over9k help & options")));

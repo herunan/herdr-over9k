@@ -11,6 +11,9 @@
 # idle and not "not fully idle", or killed. Ones done over 10 minutes ago go.
 import json, os, re, sqlite3, subprocess, sys, time
 
+# Windows: a pipe gets the system's code page unless told, and a title outside it stops the script.
+if os.name == "nt":
+    sys.stdout.reconfigure(encoding="utf-8")
 home = os.path.expanduser("~/.gemini/antigravity-cli")
 term = sys.argv[1] if len(sys.argv) > 1 else ""
 conv = sys.argv[2] if len(sys.argv) > 2 else ""

@@ -2,7 +2,8 @@
 # What the sidebar shows under each Claude Code agent, read from Claude Code's
 # own files (no status line involved):
 #   ~/.claude/sessions/<pid>.json   each running Claude Code: its session and folder
-#   the process's HC_TERMINAL_ID    which Herdr terminal it runs in
+#   the process's HC_TERMINAL_ID    which Herdr terminal it runs in (Windows:
+#                                   herdr-core is asked whose process it is)
 #   ~/.claude/projects/<folder>/<session>.jsonl   its conversation: model, effort
 #                                   (the last API request), context (the last reply's
 #                                   input tokens), when the prompt cache runs out,
@@ -20,6 +21,19 @@ TAIL = 4 * 1024 * 1024  # enough of the conversation's end for the last reply an
 
 
 def alive(pid):
+    if os.name == "nt":
+        # Windows has no signal 0: os.kill(pid, 0) there is Ctrl+C sent to pid's
+        # console group. The process is asked for instead.
+        import ctypes
+        k = ctypes.WinDLL("kernel32", use_last_error=True)
+        k.OpenProcess.restype = ctypes.c_void_p
+        h = k.OpenProcess(0x1000, False, int(pid))  # PROCESS_QUERY_LIMITED_INFORMATION
+        if not h:
+            return ctypes.get_last_error() == 5  # not ours to open: it's there
+        code = ctypes.c_ulong()
+        ok = k.GetExitCodeProcess(ctypes.c_void_p(h), ctypes.byref(code))
+        k.CloseHandle(ctypes.c_void_p(h))
+        return bool(ok) and code.value == 259  # STILL_ACTIVE
     try:
         os.kill(pid, 0)
         return True
@@ -29,8 +43,112 @@ def alive(pid):
         return False
 
 
-def terminal_of(pid):
+# One per herdr-core: another one (HC_SESSION) has terminals of its own.
+SESSION = re.sub(r"[^\w.-]", "_", os.environ.get("HC_SESSION", ""))
+WHERE = os.path.join(HOME, ".cache", "over9k", f"claude-terminals{'-' + SESSION if SESSION else ''}.json")
+WIN = {}  # this run's: "known" (WHERE's content), "pids" (herdr-core's answer), "seen"
+
+
+def hc_pids():
+    # {pid: terminal} for this computer's live terminals: the program each one
+    # started and the one in front now (hc ls has no pids: one hc get each, at once).
+    quiet = {"capture_output": True, "text": True, "encoding": "utf-8", "timeout": 10, "creationflags": 0x08000000}  # no console window
+    ls = json.loads(subprocess.run(["hc", "ls", "--json"], **quiet).stdout)
+    terms = [t["address"] for t in ls.get("terminals") or [] if t.get("state") == "live" and "/" not in t["address"]]
+    del quiet["capture_output"], quiet["timeout"]
+    runs = [subprocess.Popen(["hc", "get", "--json", t], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, **quiet) for t in terms]
+    pids = {}
+    for t, r in zip(terms, runs):
+        try:
+            j = json.loads(r.communicate(timeout=10)[0])
+        except Exception:
+            r.kill()
+            continue
+        for p in (j.get("pid"), (j.get("foreground") or {}).get("pid")):
+            if p:
+                pids[int(p)] = t
+    return pids
+
+
+def parents():
+    # {pid: its parent's} for every process (a Toolhelp snapshot).
+    import ctypes
+    from ctypes import wintypes as w
+
+    class Entry(ctypes.Structure):
+        _fields_ = [("dwSize", w.DWORD), ("cntUsage", w.DWORD), ("th32ProcessID", w.DWORD), ("th32DefaultHeapID", ctypes.c_size_t),
+                    ("th32ModuleID", w.DWORD), ("cntThreads", w.DWORD), ("th32ParentProcessID", w.DWORD), ("pcPriClassBase", w.LONG),
+                    ("dwFlags", w.DWORD), ("szExeFile", ctypes.c_wchar * 260)]
+
+    k = ctypes.WinDLL("kernel32")
+    k.CreateToolhelp32Snapshot.restype = ctypes.c_void_p
+    snap = ctypes.c_void_p(k.CreateToolhelp32Snapshot(2, 0))  # TH32CS_SNAPPROCESS
+    e = Entry()
+    e.dwSize = ctypes.sizeof(Entry)
+    up = {}
+    ok = k.Process32FirstW(snap, ctypes.byref(e))
+    while ok:
+        up[e.th32ProcessID] = e.th32ParentProcessID
+        ok = k.Process32NextW(snap, ctypes.byref(e))
+    k.CloseHandle(snap)
+    return up
+
+
+def windows_terminal(pid, start):
+    # Windows shows no other process's environment. herdr-core knows each
+    # terminal's processes instead: a session is in the terminal that its own
+    # process, or the nearest one above it (cmd, a shim, the shell it was typed
+    # in), belongs to. Asked once per session process and kept in WHERE; one
+    # that's in no terminal (another app's Claude Code) is asked about again
+    # after a minute.
+    if "known" not in WIN:
+        try:
+            WIN["known"] = json.load(open(WHERE, encoding="utf-8"))
+        except Exception:
+            WIN["known"] = {}
+        WIN["was"] = json.dumps(WIN["known"], sort_keys=True)
+        WIN["seen"] = set()
+    key = f"{pid}.{start}"  # (a pid comes back: with when it started, it's that process)
+    WIN["seen"].add(key)
+    had = WIN["known"].get(key)
+    if had and (had[0] or time.time() - had[1] < 60):
+        return had[0]
+    try:
+        if "pids" not in WIN:
+            WIN["pids"], WIN["up"] = hc_pids(), parents()
+    except Exception:
+        WIN["pids"] = None  # no hc, or no core: nothing is kept, the next run asks
+    if WIN["pids"] is None:
+        return None
+    term, p, walked = None, pid, set()
+    while p and p not in walked and not term:
+        walked.add(p)
+        term = WIN["pids"].get(p)
+        p = WIN["up"].get(p)
+    WIN["known"][key] = [term, int(time.time())]
+    return term
+
+
+def windows_keep():
+    # WHERE, without the processes that are gone (only when it changed).
+    if "known" not in WIN:
+        return
+    known = {k: v for k, v in WIN["known"].items() if k in WIN["seen"]}
+    text = json.dumps(known, sort_keys=True)
+    if text == WIN["was"]:
+        return
+    try:
+        with open(WHERE + ".tmp", "w", encoding="utf-8") as f:
+            f.write(text)
+        os.replace(WHERE + ".tmp", WHERE)
+    except OSError:
+        pass
+
+
+def terminal_of(pid, start=None):
     # Linux: the process's environment; macOS: ps shows it for your own processes.
+    if os.name == "nt":
+        return windows_terminal(pid, start)
     try:
         with open(f"/proc/{pid}/environ", "rb") as f:
             for kv in f.read().split(b"\0"):
@@ -47,6 +165,15 @@ def terminal_of(pid):
         return m.group(1) if m else None
     except Exception:
         return None
+
+
+def mixed(p):
+    # Windows: C:/x/y for what goes out (Herdr, sh and the mods all take it; the
+    # mods compare folders in that form).
+    if os.name != "nt" or not p:
+        return p
+    p = p.replace("\\", "/")
+    return p[0].upper() + p[1:] if p[1:2] == ":" else p
 
 
 def transcript_of(session, cwd):
@@ -137,7 +264,7 @@ def read(path):
                 reply = j
             elif j.get("type") == "api-request" and request is None and j.get("querySource", "repl_main_thread") == "repl_main_thread":
                 request = j
-    info = {"model": None, "id": None, "effort": None, "ultracode": bool(ultra), "lastAt": None, "context": None, "cacheUntil": None, "transcript": path, "cwd": cwd}
+    info = {"model": None, "id": None, "effort": None, "ultracode": bool(ultra), "lastAt": None, "context": None, "cacheUntil": None, "transcript": mixed(path), "cwd": mixed(cwd)}
     params = (request or {}).get("params") or {}
     mid = params.get("model") or ((reply or {}).get("message") or {}).get("model")
     info["id"] = mid
@@ -161,13 +288,13 @@ def main():
     found = {}
     for f in glob.glob(os.path.join(HOME, ".claude", "sessions", "*.json")):
         try:
-            s = json.load(open(f))
+            s = json.load(open(f, encoding="utf-8"))  # (Windows' default is its code page)
             pid = int(s.get("pid"))
         except Exception:
             continue
         if not alive(pid):
             continue
-        term = terminal_of(pid)
+        term = terminal_of(pid, s.get("procStart"))
         if not term or not re.fullmatch(r"[A-Za-z0-9_.-]+", term):
             continue
         path = transcript_of(s.get("sessionId"), s.get("cwd"))
@@ -175,9 +302,10 @@ def main():
             continue
         try:
             found[term] = read(path) if os.path.isfile(path) else {"model": None, "id": None, "effort": None, "ultracode": False,
-                "lastAt": None, "context": None, "cacheUntil": None, "transcript": path}
+                "lastAt": None, "context": None, "cacheUntil": None, "transcript": mixed(path)}
         except Exception:
             continue
+    windows_keep()
     for term, info in found.items():
         dest = os.path.join(OUT, f"{term}.json")
         text = json.dumps(info, separators=(",", ":"))

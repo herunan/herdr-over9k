@@ -5,7 +5,9 @@
 // terminal's tab. Enter saves, Esc cancels.
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
-import { props, closeOverlay, theme, shared, setShared, agents, run, hc, exec } from "herdr";
+import { props, closeOverlay, theme, setShared, agents, run, hc } from "herdr";
+// Folders in one form on Windows (paths.js; over9k's, copied).
+import { shared, exec } from "./paths.js";
 
 // How each agent renames its session.
 const RENAME = { "claude-code": "/rename", claude: "/rename", codex: "/rename", pi: "/name" };

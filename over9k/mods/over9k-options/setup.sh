@@ -13,8 +13,12 @@
 # <mods>: Herdr's mods folder (forward slashes on Windows). Claude Code's settings
 # are ~/.claude/settings.json; Over9k's own entries are found by a marker in
 # their command, so an older one is replaced and no one else's is touched.
+[ -x /usr/bin/cygpath ] && command -v jq >/dev/null 2>&1 && jq() { command jq -b "$@"; } # Windows: jq.exe ends its lines with CR LF, and $(...) would keep the CR
 set -u
 cmd=${1:-} on=${2:-} mods=${3:-}
+# Windows (Git's sh): the mods folder as C:/x/y however it was given (C:\x\y, /c/x/y):
+# it goes into commands Claude Code runs and into the todo wrappers.
+if [ -x /usr/bin/cygpath ]; then case "$mods" in /*|?:*) mods=$(cygpath -m "$mods") ;; esac; fi
 settings="$HOME/.claude/settings.json"
 
 need_jq() { command -v jq >/dev/null 2>&1 || { echo "Over9k needs jq for this (https://jqlang.org/download/)" >&2; exit 4; }; }
@@ -115,7 +119,15 @@ case "$cmd" in
         mkdir -p "$HOME/.local/bin" && rm -f "$w" \
           && printf '#!/bin/sh\n# over9k todo wrapper (Options > To-do)\nexec sh "%s" "$@"\n' "$t" > "$w" && chmod +x "$w"
       fi
-    elif ours; then rm -f "$w"; fi
+      # Windows: todo.cmd beside it, for PowerShell and cmd (agents' shells too),
+      # which can't run the sh one; sh by its full path, as it needn't be on PATH.
+      if [ -x /usr/bin/cygpath ] && { [ ! -e "$w.cmd" ] || grep -q 'over9k todo wrapper' "$w.cmd" 2>/dev/null; }; then
+        printf '@rem over9k todo wrapper (Options > To-do)\r\n@"%s" "%s" %%*\r\n' "$(cygpath -w /usr/bin/sh.exe)" "$t" > "$w.cmd"
+      fi
+    else
+      ours && rm -f "$w"
+      grep -q 'over9k todo wrapper' "$w.cmd" 2>/dev/null && rm -f "$w.cmd"
+    fi
     command -v jq >/dev/null 2>&1 && hook "$on" UserPromptSubmit over9k-todos/todo-hook.sh "sh \"$mods/over9k-todos/todo-hook.sh\""
     exit 0 ;;
   default)

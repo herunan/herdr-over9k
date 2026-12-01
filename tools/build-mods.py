@@ -72,7 +72,29 @@ def copy_mod(name, dest):
     shutil.copytree(src, dest, ignore=lambda d, names: [n for n in names if n in SKIP or n.endswith(".pyc")])
 
 
+# Files several mods carry their own copy of (mods can't import from each other):
+# the first is the source, the rest are written from it before building.
+SAME = [
+    ("over9k/paths.js", ["over9k-menu", "over9k-new-menu", "over9k-options", "over9k-search", "over9k-switcher",
+                         "over9k-tabs", "over9k-todos", "over9k-rename", "over9k-chat", "over9k-pane"]),
+    ("over9k-chat/chat-mode.js", ["over9k", "over9k-menu", "over9k-pane"]),
+    ("over9k/claude-info.py", ["over9k-chat"]),
+]
+
+
+def sync_same():
+    for src, dests in SAME:
+        mod, name = src.split("/")
+        data = open(os.path.join(SRC, src), "rb").read()
+        for d in dests:
+            dst = os.path.join(SRC, d, name)
+            if os.path.isdir(os.path.join(SRC, d)) and (not os.path.exists(dst) or open(dst, "rb").read() != data):
+                open(dst, "wb").write(data)
+                print(f"synced {d}/{name} from {mod}")
+
+
 def main():
+    sync_same()
     for share, spec in SHARES.items():
         base = os.path.join(ROOT, share)
         mods = os.path.join(base, "mods")

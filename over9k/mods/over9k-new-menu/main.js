@@ -15,7 +15,9 @@
 
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex, v_flex, InputState, Input } from "gpui-base";
-import { theme, spaces, panes, knownAgents, run, openOverlay, closeOverlay, props, window, keys, exec, home, appHome, shared, setShared, notify, readTextFile, pickFolder, layout } from "herdr";
+import { theme, knownAgents, run, openOverlay, closeOverlay, props, window, keys, appHome, setShared, notify, readTextFile, layout } from "herdr";
+// Folders in one form on Windows (paths.js; over9k's, copied).
+import { spaces, panes, exec, home, shared, pickFolder, fix } from "./paths.js";
 
 // Past sessions of each agent, newest first, as lines of id, when (seconds),
 // title, the folder it ran in, and the model and provider it last used. With a folder ($1): those started there;
@@ -50,11 +52,12 @@ done`,
   codex: `db="$HOME/.codex/state_5.sqlite"; [ -f "$db" ] || exit 0
 q="select id, updated_at, replace(replace(substr(coalesce(nullif(name, ''), nullif(title, ''), first_user_message), 1, 90), char(10), ' '), char(9), ' '), cwd, coalesce(model, ''), model_provider from threads
   where archived = 0 and coalesce(thread_source, '') in ('', 'user') and source not like '{%'"
-if [ -n "$1" ]; then q="$q and cwd = '$(printf %s "$1" | sed "s/'/''/g")'"; fi
+# On Windows Codex keeps C:/x as \\\\?\\C:\\x: compared with that prefix off and its \\ (char 92) as /.
+if [ -n "$1" ]; then q="$q and '$(printf %s "$1" | sed "s/'/''/g")' in (cwd, replace(replace(cwd, char(92) || char(92) || '?' || char(92), ''), char(92), '/'))"; fi
 sqlite3 -separator "$(printf '\\t')" "$db" "$q order by updated_at desc limit 40" 2>/dev/null`,
   // Pi keeps them in ~/.pi/agent/sessions/--<folder, dashed>--; the title is
-  // the first message.
-  pi: `if [ -n "$1" ]; then set -- "$HOME/.pi/agent/sessions/-$(printf %s "$1" | tr / -)--"/*.jsonl
+  // the first message. (Dashed: no leading /, then / and : as -, so C:/x is C--x.)
+  pi: `if [ -n "$1" ]; then set -- "$HOME/.pi/agent/sessions/--$(printf %s "$1" | sed 's#^/##; s#[/:]#-#g')--"/*.jsonl
 else set -- "$HOME"/.pi/agent/sessions/*/*.jsonl; fi
 ls -t "$@" 2>/dev/null | head -n 40 | while read -r f; do
   head -n 1 "$f" | jq -r '[.id, .cwd] | @tsv' 2>/dev/null | { IFS="$(printf '\\t')" read -r id c
@@ -143,10 +146,15 @@ async function scanFolders(machine = null) {
     ...(machine ? [...(shared("projects.autoOn")?.[machine] ?? []).filter(d => !(mine.hidden ?? []).includes(d)), ...(mine.pinned ?? [])] : shared("projects.listed") ?? []),
     ...spaces().filter(s => (s.machine ?? null) === machine).map(s => norm(s.folder))]);
   const off = new Set(machine ? [...(mine.hidden ?? []), ...(mine.unpinned ?? [])] : [...(shared("projects.hidden") ?? []), ...(shared("projects.unpinned") ?? [])]);
-  return (r?.stdout ?? "").split("\n").filter(Boolean)
+  // (Claude Code's sessions name their folders the Windows way: one form, once each.)
+  return [...new Set((r?.stdout ?? "").split("\n").filter(Boolean).map((d) => (machine ? d : fix(d))))]
     .filter((d) => d !== h && !code.has(d) && !d.startsWith("/tmp/") && !listed.has(d))
     .map((d) => ({ dir: d, unpinned: off.has(d) }));
 }
+
+// Home gets no Pin (over9k's dropHome). Another computer's is known once
+// over9k has looked there (shared "over9k.remoteLocations").
+const homeOf = (machine) => (machine ? shared("over9k.remoteLocations")?.[machine]?.home : home());
 
 // On the list for good, as the project menu's Pin does (also undoing an unpin).
 function pin(folders, machine = null) {
@@ -162,6 +170,14 @@ function pin(folders, machine = null) {
 
 // A folder (~ for home) and the folders directly in it, one per line.
 const SUBFOLDERS = 'case "$1" in "~") d=$HOME ;; "~/"*) d="$HOME/${1#"~/"}" ;; *) d=$1 ;; esac; printf "%s\\n" "$d"; for s in "$d"/*/; do [ -d "$s" ] && printf "%s\\n" "${s%/}"; done';
+// Windows, this computer: C:\x, /c/x and c:/x all become C:/x, which Herdr and
+// Git's sh both take (SUBFOLDERS_WIN answers that way too); "/" there stands for
+// the drives, listed by DRIVES (the ones that are ready: mount says "unknown"
+// for an empty one, and asking it hangs).
+const mixed = (p) => p.replace(/\\/g, "/").replace(/^\/([a-zA-Z])(?=\/|$)/, "$1:").replace(/(.)\/+/g, "$1/").replace(/(.)\/$/, "$1")
+  .replace(/^([a-zA-Z]):\/?/, (_m, l) => `${l.toUpperCase()}:/`);
+const SUBFOLDERS_WIN = `command -v cygpath >/dev/null 2>&1 && { HOME=$(cygpath -m "$HOME"); case "$1" in /*) set -- "$(cygpath -m "$1")" ;; esac; }; ${SUBFOLDERS}`;
+const DRIVES = "mount | sed -n '/ type unknown /d; s|^\\([A-Za-z]\\): on /[a-z] type .*|\\1|p' | while read -r m; do [ -d \"$m:/\" ] && printf '%s\\n' \"$m:/\"; done; :";
 
 // Resuming on another computer: the agent's own command (models and their
 // servers are this computer's).
@@ -242,7 +258,9 @@ export default class NewMenu extends View {
       for (const [key, script] of Object.entries(SESSIONS)) cx.spawn(async cx => {
         const r = await exec("sh", ["-c", script, "sh", this.folder.replace(/\/+$/, "")], there).catch(() => null);
         const list = (r?.stdout ?? "").split("\n").filter(Boolean).map(l => {
-          const [id, when, title, cwd, model, provider, cleared] = l.split("\t");
+          // Windows' sqlite3 ends its lines \r\n, and each agent writes folders its own way.
+          let [id, when, title, cwd, model, provider, cleared] = l.replace(/\r$/, "").split("\t");
+          if (!this.machine) cwd = fix(cwd);
           // Clear + recap renames the old one "[Cleared] <name>"; one found
           // continued elsewhere gets the same prefix.
           const plain = (title ?? "").replace(/^\[cleared\] /i, "").replace(/ \(cleared\)$/, "") || "Untitled session";
@@ -399,14 +417,17 @@ export default class NewMenu extends View {
   // `dir` (~ for home) and the folders directly in it, here or there (SUBFOLDERS).
   browseTo(dir, cx, show = true) {
     dir = dir.replace(/(.)\/+$/, "$1");
+    const win = !this.machine && window()?.platform === "windows", drives = win && (dir = mixed(dir)) === "/";
     if (show) this.pathInput?.set_value(dir);
-    this.browse = { dir, full: null, subs: null };
+    this.browse = { dir, full: null, subs: null, drives };
     cx.notify();
     cx.spawn(async (cx) => {
-      const r = await exec("sh", ["-c", SUBFOLDERS, "sh", dir], this.machine ? { on: this.machine } : {}).catch(() => null);
+      const r = await exec("sh", ["-c", drives ? DRIVES : win ? SUBFOLDERS_WIN : SUBFOLDERS, "sh", dir], this.machine ? { on: this.machine } : {}).catch(() => null);
       if (this.browse?.dir !== dir) return; // moved on meanwhile
-      const lines = (r?.stdout ?? "").split("\n").filter(Boolean);
-      this.browse = { dir, full: r?.code === 0 ? lines[0] : null, subs: r?.code === 0 ? lines.slice(1) : [] };
+      const lines = (r?.stdout ?? "").split("\n").filter(Boolean).map((l) => (win ? mixed(l) : l));
+      // The drives aren't a folder: nothing above them, and no "This folder".
+      if (drives) this.browse = { dir, full: null, subs: lines, drives };
+      else this.browse = { dir, full: r?.code === 0 ? lines[0] : null, subs: r?.code === 0 ? lines.slice(1) : [] };
       cx.notify();
     });
   }
@@ -416,17 +437,20 @@ export default class NewMenu extends View {
   // it listed, then says Pinned); hovered, its path. In Select manually a click
   // on the row goes into the folder (opening one takes its button, so going in
   // never opens one by mistake); in Scan it opens it.
+  // A button's box: also the room one leaves where a row has none (folderRow).
+  box(text) {
+    return h_flex().h(20).px(6).flex_none().rounded(5).items_center().border(1).text_size(11).child(text);
+  }
   button(id, text, fn, strong = false) {
     const t = theme();
-    return h_flex().id(id).h(20).px(6).flex_none().rounded(5).items_center().cursor_pointer()
-      .border(1).border_color(t.border).text_size(11).text_color(strong ? t.foreground : t.dim).hover(s => s.bg(t.hover).text_color(t.foreground))
+    return this.box(text).id(id).cursor_pointer()
+      .border_color(t.border).text_color(strong ? t.foreground : t.dim).hover(s => s.bg(t.hover).text_color(t.foreground))
       .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
-      .on_click((_e, cx) => { cx.stop_propagation(); fn(); cx.notify(); })
-      .child(text);
+      .on_click((_e, cx) => { cx.stop_propagation(); fn(); cx.notify(); });
   }
   open(d) {
     const o = props().overlay;
-    openFolder(d, d.split("/").pop(), undefined, this.machine);
+    openFolder(d, d.split("/").pop() || (/^[A-Z]:\/$/.test(d) ? d : ""), undefined, this.machine); // a drive (C:/) by its own name
     closeOverlay(o);
   }
   openButton(id, d) {
@@ -434,8 +458,12 @@ export default class NewMenu extends View {
   }
   pinButton(id, dirs, all = false) {
     const t = theme();
+    // Browsing can reach home (or the folder it's in): no Pin for it (null).
+    const h = homeOf(this.machine);
+    dirs = dirs.filter((d) => norm(d) !== h);
+    if (!dirs.length) return null;
     const pinned = new Set(this.machine ? shared("projects.on")?.[this.machine]?.pinned ?? [] : shared("projects.pinned") ?? []);
-    const done = dirs.length > 0 && dirs.every((d) => pinned.has(d));
+    const done = dirs.every((d) => pinned.has(d));
     return this.button(id, all ? (done ? "All pinned" : "Pin all") : done ? "Pinned" : "Pin", () => { if (!done) pin(dirs, this.machine); }, done);
   }
   listHead(id, text, dirs) {
@@ -450,16 +478,19 @@ export default class NewMenu extends View {
       .on_hover((on, cx) => { if (on) this.hoverDir = d; else if (this.hoverDir === d) this.hoverDir = null; cx.notify(); })
       .on_click((_e, cx) => { if (into) return this.browseTo(d, cx); this.open(d); })
       .child(svg("mods/workspace-chrome/folder.svg").size(13).flex_none().text_color(t.dim))
-      .child(div().flex_1().min_w(0).truncate().pl(4).child(d.split("/").pop()))
+      .child(div().flex_1().min_w(0).truncate().pl(4).child(d.split("/").pop() || d))
       .child(div().flex_none().text_size(11).text_color(t.dim).child(this.hoverDir === d ? where(d) : ""))
       .child(this.openButton(`${id}-open`, d))
-      .child(this.pinButton(`${id}-pin`, [d]))
+      // Home's row keeps the room of a Pin, so its Open stays in line with the others'.
+      .child(this.pinButton(`${id}-pin`, [d]) ?? this.box("Pin").opacity(0))
       .when(into, el => el.child(svg("mods/workspace-chrome/chevron-right.svg").size(11).flex_none().ml(2).text_color(t.dim)));
   }
 
   addList(t, cx) {
     const b = this.browse ?? { dir: "~", full: null, subs: null };
-    const up = b.full && b.full !== "/" ? b.full.replace(/\/[^/]*$/, "") || "/" : null;
+    const win = !this.machine && window()?.platform === "windows";
+    let up = b.full && b.full !== "/" ? b.full.replace(/\/[^/]*$/, "") || "/" : null;
+    if (win && up) up = /^[A-Z]:\/$/.test(b.full) ? "/" : mixed(up); // above a drive: the drives
     const subs = b.subs ?? [];
     // A row that moves around (the menu stays open), as the menu's own rows.
     const nav = (id, icon, text, fn) => h_flex().id(id).h(31).px(9).gap(10).rounded(7).items_center().flex_none().text_color(t.dim)
@@ -477,12 +508,12 @@ export default class NewMenu extends View {
       .when(Boolean(up), (el) => el.child(nav("add-up", "chevron-left", "Up", (cx) => this.browseTo(up, cx))))
       // The folder itself (not a row: its Open and Pin by its name), then what's in it.
       .when(Boolean(b.full), (el) => el.child(h_flex().h(31).px(9).gap(6).items_center().flex_none()
-        .child(div().flex_1().min_w(0).truncate().text_color(t.dim).child(`This folder: ${b.full === home() ? "~" : b.full.split("/").pop() || "/"}`))
+        .child(div().flex_1().min_w(0).truncate().text_color(t.dim).child(`This folder: ${b.full === home() || (win && b.full.toLowerCase() === mixed(home()).toLowerCase()) ? "~" : b.full.split("/").pop() || b.full}`))
         .child(this.openButton("add-this-open", b.full))
-        .child(this.pinButton("add-this-pin", [b.full]))))
+        .children([this.pinButton("add-this-pin", [b.full])].filter(Boolean))))
       .when(b.subs === null, (el) => el.child(div().px(9).py(6).text_color(t.dim).child("Looking\u2026")))
-      .when(b.subs !== null && !b.full, (el) => el.child(div().px(9).py(6).text_color(t.dim).child("Not a folder")))
-      .when(subs.length > 0, (el) => el.child(this.listHead("add-pin-all", `${subs.length} folder${subs.length === 1 ? "" : "s"} in it`, subs)))
+      .when(b.subs !== null && !b.full && !b.drives, (el) => el.child(div().px(9).py(6).text_color(t.dim).child("Not a folder")))
+      .when(subs.length > 0, (el) => el.child(this.listHead("add-pin-all", b.drives ? `${subs.length} drive${subs.length === 1 ? "" : "s"}` : `${subs.length} folder${subs.length === 1 ? "" : "s"} in it`, subs)))
       .child(v_flex().id(`add-list-${b.dir}`).flex_none().h(Math.min(subs.length, 12) * 31).overflow_y_scrollbar()
         .children(subs.map((d) => this.folderRow(`add-${d}`, d, true))));
   }

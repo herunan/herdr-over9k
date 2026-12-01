@@ -115,11 +115,11 @@ EOF
 
 if [ "$mode" = uninstall ]; then
   say "Removing Over9k from $home_dir"
-  # Only what this install set up: the to-do pieces (layout, To-do).
-  if command -v jq >/dev/null 2>&1; then
-    has over9k-todos && { setup todo off "$mods_arg" || true; }
-    setup cleanup || true
-  fi
+  # Only what this install set up: the to-do pieces (layout, To-do). Without jq
+  # too: setup.sh needs it only for the hook and Claude Code's settings (as #27
+  # did for install.ps1).
+  has over9k-todos && { setup todo off "$mods_arg" || true; }
+  setup cleanup || true
   for d in "$here"/mods/*/; do rm -rf "$mods_dir/$(basename "$d")"; done
   [ "$layout" = yes ] && rm -f "$home_dir/layouts/over9k.json" "$home_dir/layouts/over9k.svg"
   [ -f "$home_dir/keys.json" ] && [ -f "$here/keys.json" ] && keys remove

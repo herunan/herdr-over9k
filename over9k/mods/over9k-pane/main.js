@@ -14,7 +14,9 @@
 
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { panes, agents, props, run, theme, home, layout, shared, focused, window, settings } from "herdr";
+import { agents, props, run, theme, layout, window, settings } from "herdr";
+// Folders in one form on Windows (paths.js; over9k's, copied).
+import { panes, home, shared, focused } from "./paths.js";
 import { chatTerminal, enterChat, leaveChat } from "./chat-mode.js";
 import { agentTask } from "./agent-name.js";
 import { panelButtons } from "./panels.js";

@@ -8,7 +8,9 @@ import { v_flex, h_flex } from "gpui-base";
 import { plan, asks } from "./close-plan.js";
 import { agentTask } from "./agent-name.js";
 import { toggleChat, chatTerminal } from "./chat-mode.js";
-import { run, props, closeOverlay, openOverlay, theme, themes, keys, terminals, spaces, panes, agents, exec, home, shared, setShared } from "herdr";
+import { run, props, closeOverlay, openOverlay, theme, themes, keys, agents, setShared } from "herdr";
+// Folders in one form on Windows (paths.js; over9k's, copied).
+import { terminals, spaces, panes, exec, home, shared } from "./paths.js";
 
 // Where a space is now: its first terminal's live folder, else where it was made.
 function place(s) {
@@ -144,9 +146,13 @@ function folderItem(at) {
 // Opens a folder in the file manager: Windows (Git Bash) Explorer, Linux xdg-open, macOS open.
 const REVEAL = 'case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) explorer.exe "$(cygpath -w "$1" 2>/dev/null || printf %s "$1")" ;; *) if command -v xdg-open >/dev/null 2>&1; then xdg-open "$1"; else open "$1"; fi ;; esac';
 
+// Home gets no Pin (over9k's dropHome). Another computer's is known once
+// over9k has looked there (shared "over9k.remoteLocations").
+const homeOf = (machine) => (machine ? shared("over9k.remoteLocations")?.[machine]?.home : home());
+
 function listItems(folder, machine = null) {
   folder = folder?.replace(/\/+$/, "");
-  if (!folder || (!machine && folder === home())) return [];
+  if (!folder || folder === homeOf(machine)) return [];
   const { pinned, hidden, auto } = lists(machine);
   const at = machine ? { folder, machine } : { folder };
   // The list is what's pinned (over9k): Unpin takes it off and keeps it off.

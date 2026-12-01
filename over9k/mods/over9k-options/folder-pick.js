@@ -4,16 +4,25 @@
 // use it to change their folders.
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
-import { exec, pickFolder } from "herdr";
+import { exec, pickFolder, window } from "herdr";
 
 // The folders in $1 (~ for home), one name per line; fails when it isn't one.
 const LIST = 'case "$1" in "~") d=$HOME ;; "~/"*) d="$HOME/${1#"~/"}" ;; *) d=$1 ;; esac; [ -d "$d" ] || exit 1; for s in "$d"/*/; do [ -d "$s" ] && basename "$s"; done';
+
+// Windows, this computer: C:\x, /c/x and c:/x all become C:/x, which Herdr and
+// Git's sh both take; "/" there stands for the drives, listed by DRIVES (the
+// ones that are ready: mount says "unknown" for an empty one, and asking it hangs).
+const mixed = (p) => p.replace(/\\/g, "/").replace(/^\/([a-zA-Z])(?=\/|$)/, "$1:").replace(/(.)\/+/g, "$1/").replace(/(.)\/$/, "$1")
+  .replace(/^([a-zA-Z]):\/?/, (_m, l) => `${l.toUpperCase()}:/`);
+const DRIVES = "mount | sed -n '/ type unknown /d; s|^\\([A-Za-z]\\): on /[a-z] type .*|\\1|p' | while read -r m; do [ -d \"$m:/\" ] && printf '%s\\n' \"$m:/\"; done; :";
 
 export class FolderPick {
   // `done(path, cx)` runs on Enter or Use; `home` turns this computer's home into ~.
   constructor({ value, machine = null, home = null, done }) {
     this.machine = machine;
-    this.home = home;
+    this.win = !machine && window()?.platform === "windows";
+    this.home = this.win && home ? mixed(home) : home;
+    if (this.win && value) value = this.tilde(mixed(value));
     this.done = done;
     this.subs = null;
     this.input = InputState.new({ value: value || "~", placeholder: "~/folder" });
@@ -23,14 +32,15 @@ export class FolderPick {
   }
 
   path() {
-    return this.input.value().trim().replace(/(.)\/+$/, "$1");
+    const p = this.input.value().trim().replace(/(.)\/+$/, "$1");
+    return this.win ? mixed(p) : p;
   }
 
   // The folders in what's typed (none when it isn't a folder).
   list(cx) {
     const at = this.path();
     cx.spawn(async (cx) => {
-      const r = await exec("sh", ["-c", LIST, "sh", at], this.machine ? { on: this.machine } : {}).catch(() => null);
+      const r = await exec("sh", ["-c", this.win && at === "/" ? DRIVES : LIST, "sh", at], this.machine ? { on: this.machine } : {}).catch(() => null);
       if (this.path() !== at) return; // typed on meanwhile
       this.subs = r?.code === 0 ? r.stdout.split("\n").filter(Boolean) : [];
       cx.notify();
@@ -44,18 +54,23 @@ export class FolderPick {
 
   use(cx) {
     const p = this.path();
-    if (p) this.done(p, cx);
+    if (p && !(this.win && p === "/")) this.done(p, cx); // the drives aren't a folder
     cx.notify();
   }
 
   tilde(d) {
+    if (this.win) { const h = this.home?.toLowerCase(), l = d.toLowerCase(); return h && (l === h || l.startsWith(h + "/")) ? `~${d.slice(h.length)}` : d; }
     return this.home && (d === this.home || d.startsWith(this.home + "/")) ? `~${d.slice(this.home.length)}` : d;
   }
 
   view(t, cx) {
     if (this.subs === null) { this.subs = []; this.list(cx); }
     const p = this.path();
-    const up = p === "/" || p === "~" ? null : p.replace(/\/[^/]*$/, "") || (p.startsWith("~") ? "~" : "/");
+    const drives = this.win && p === "/";
+    let up = p === "/" || p === "~" ? null : p.replace(/\/[^/]*$/, "") || (p.startsWith("~") ? "~" : "/");
+    if (this.win && up) up = /^[A-Z]:\/$/.test(p) ? "/" : mixed(up); // above a drive: the drives
+    // Above home, the folder it's in (this computer's: another's home isn't known here).
+    if (p === "~" && !this.machine && this.home) up = this.home.replace(/\/[^/]*$/, "").replace(/^([A-Z]:)$/, "$1/") || "/";
     const button = (id, text, primary, fn) => h_flex().id(id).h(28).px(9).flex_none().rounded(6).items_center().cursor_pointer()
       .border_1().border_color(primary ? t.solid : t.input).bg(primary ? t.solid : t.raised)
       .text_size(12).text_color(primary ? t.solid_foreground : t.foreground).hover((s) => s.opacity(0.88))
@@ -68,15 +83,16 @@ export class FolderPick {
         .child(Input.new(this.input).flex_1().h(28).px(8).rounded(6).border_1().border_color(t.accent).bg(t.background).text_size(12.5))
         .when(!this.machine, (el) => el.child(button("pick-browse", "Browse…", false, (cx) => cx.spawn(async (cx) => {
           const d = await pickFolder({ prompt: "Choose a folder" });
-          if (d) this.go(this.tilde(d.replace(/\/+$/, "")), cx);
+          if (d) this.go(this.tilde(this.win ? mixed(d) : d.replace(/\/+$/, "")), cx);
         }))))
         .child(button("pick-use", "Use", true, (cx) => this.use(cx))))
       // The list scrolls itself; around it, the wheel stops so the dialog
-      // behind doesn't scroll too.
-      .child(div().id("pick-wrap").flex_none().on_scroll_wheel((_e, cx) => cx.stop_propagation()).child(
-        v_flex().id("pick-list").h(160).flex_none().overflow_y_scrollbar().rounded(6).border_1().border_color(t.border).p(3)
+      // behind doesn't scroll too. The border is the frame's: on the list it
+      // would scroll away with the rows.
+      .child(div().id("pick-wrap").h(160).flex_none().rounded(6).border_1().border_color(t.border).overflow_hidden().on_scroll_wheel((_e, cx) => cx.stop_propagation()).child(
+        v_flex().id("pick-list").size_full().overflow_y_scrollbar().p(3)
         .when(Boolean(up), (el) => el.child(row("pick-up", "chevron-left", "↑ up", (cx) => this.go(up, cx))))
-        .children(this.subs.map((name) => row(`pick-${name}`, "folder", name, (cx) => this.go(`${p === "/" ? "" : p}/${name}`, cx))))
-        .when(this.subs.length === 0, (el) => el.child(div().px(6).py(4).text_size(11.5).text_color(t.dim).child("No folders here")))));
+        .children(this.subs.map((name) => row(`pick-${name}`, "folder", name, (cx) => this.go(drives ? name : `${p.replace(/\/$/, "")}/${name}`, cx))))
+        .when(this.subs.length === 0, (el) => el.child(div().px(6).py(4).text_size(11.5).text_color(t.dim).child(drives ? "No drives found" : "No folders here")))));
   }
 }
