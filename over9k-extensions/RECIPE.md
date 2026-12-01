@@ -17,14 +17,20 @@ a 10px radius.
 - **Three text tabs**, 20px, as the To-do panel's: **Skills 12**, **Plugins 3**,
   **MCP 8**, the picked one on `raised`, its count `dim`.
 - **A search field**, 30px, on `raised`, that filters the list you're on.
-- **Skills:** a row per skill: its name, a small outlined badge saying where
-  it's from ("Personal", the project's name, or the plugin's), and the
-  description on up to two lines in `muted`.
+- **Skills:**
+  - **Installed**, a heading with the count: a row per skill: its name, a small
+    outlined badge saying where it's from ("Personal", the project's name, or
+    the plugin's), and the description on up to two lines in `muted`.
+  - **Browse** (Claude Code): the skills in the marketplaces' plugins you don't
+    have yet, with the plugin's name as the badge and an **Install** button in
+    `accent` that installs that plugin. Under them, "261 more plugins are hosted
+    outside their marketplace: their skills show here once installed".
 - **Plugins:**
-  - **Installed**, a heading with the count: name, marketplace in `dim`, version,
-    and a "disabled" badge when it's off. Open, its description, what it adds
-    ("Adds 2 skills, 1 command, 1 MCP server") and Disable or Enable, Update,
-    Uninstall.
+  - A row per installed plugin: name, marketplace in `dim`, version, an Update
+    icon (an up arrow; ↻ spinning while it runs), an Uninstall icon (a package
+    with a minus), close together; Uninstall asks first in a line under the row,
+    "Uninstall <name>?" with Uninstall (red) and Cancel (Esc cancels too) and an on/off switch (enable / disable). Open, its description and
+    what it adds ("Adds 2 skills, 1 command, 1 MCP server").
   - **Browse**: the marketplaces' plugins, most installed first: name,
     marketplace, "3.5k installs", the description on two lines and an
     **Install** button in `accent`. Under them, "Showing 40 of 4,100" and Show more.
@@ -32,9 +38,13 @@ a 10px radius.
     Update".
 - **MCP:** a row per server: a 7px dot (`ansi2` connected, `ansi3` needs
   signing in, `ansi1` failed, `dim` otherwise), the name, a source badge
-  (`claude.ai`, `user`, `project`, `plugin`…), the state on the right in `dim`,
-  and under it the URL or command, cut in the middle. **Authenticate**, in
-  `accent`, on every server that needs it. Then **+ Add server**.
+  (`claude.ai`, `user`, `project`, `plugin`…), the state on the right in `dim`
+  when it isn't connected ("Off in this folder" when switched off), Log out and
+  Remove icons where they apply (Remove asks first, under the row), and an
+  on/off switch for the folder you're in (as Claude Code's /mcp keeps it:
+  ~/.claude.json projects[folder].disabledMcpServers). Under it the URL or
+  command, cut in the middle. **Authenticate**, in `accent`, on every server
+  that needs it. Adding a server is in Browse.
 
 ## How it behaves
 
@@ -83,8 +93,12 @@ a 10px radius.
   - `extensions.svg` (the button's puzzle piece), `refresh.svg`.
 - **`extensions.py <command>`**, run as `python3 -I extensions.py …`, prints one
   JSON object with both agents in it (`null` for one whose CLI isn't found):
-  - **`skills [--cwd <dir>]`:** `{claude: {skills}, codex: {skills}}`, each
-    `{name, description, source, from, path, dir}`.
+  - **`skills [--cwd <dir>]`:** `{claude: {skills, catalog, elsewhere}, codex: {skills}}`,
+    each skill `{name, description, source, from, path, dir}`. `catalog`: the
+    skills of plugins not installed, read from the marketplaces on disk
+    (`~/.claude/plugins/marketplaces/<name>`, plugins whose source is a path
+    there), each also `{plugin, marketplace, pluginDescription}`; `elsewhere`: how
+    many plugins are hosted outside their marketplace (not on disk until installed).
   - **`plugins [--query] [--limit] [--refresh]`:** `installed` (`id, name,
     marketplace, version, scope, enabled, description, has`), `available`
     (`id, name, marketplace, description, installs, version`), `total`,

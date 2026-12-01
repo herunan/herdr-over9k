@@ -16,6 +16,17 @@ import { v_flex, h_flex } from "gpui-base";
 import { spaces, machines, panes, agents, terminals, setAgentOrder, run, openOverlay, exec, hc, home, appHome, readTextFile, theme, shared, setShared, watchFolder, window, layout, notify, focused, nextCommand } from "herdr";
 import { plan, asks, plural } from "./close-plan.js";
 import { codexTitle, agentTask, isCodex, sentenceCase } from "./agent-name.js";
+import { toggleChat, chatPane, chatTerminal } from "./chat-mode.js";
+
+// An agent seen in Chat view (over9k-chat): its row is the one selected while
+// the chat has the keyboard, and a click goes back to the chat, not its CLI.
+const focusedHere = (p) => p.focused || (focused()?.pane && chatTerminal(focused().pane) === p.terminal);
+const goPane = (p) => {
+  const chat = p.terminal && chatPane(p.terminal);
+  if (!chat) return run("pane.focus", { pane: p.pane });
+  if (!panes().find((x) => x.pane === chat)?.zoomed) run("pane.zoom", { pane: chat });
+  run("pane.focus", { pane: chat });
+};
 
 // Python 3 runs as "python3", else "python" (as on Windows): found once.
 let PY = null;
@@ -388,6 +399,8 @@ export default class Spaces extends View {
         // Cmd+Tab for agents (over9k-switcher), most recent first.
         if (c === "switcher") { this.trackRecent(); openOverlay({ mod: "over9k-switcher", kind: "dialog", width: 460, height: Math.min(520, 12 + 35 * Math.max(1, agents().length)) }); }
         if (c === "close-pane") { const f = focused(); if (f?.pane) closeAsk({ panes: [f.pane] }); }
+        // Chat mode (over9k-chat): the focused agent as a chat, or a chat back to its terminal.
+        if (c === "chat") { const f = focused(); if (f?.pane) toggleChat(f.pane, agents().some((a) => a.address === f.terminal) ? f.terminal : null, cx); }
         cx.notify();
       }
     });
@@ -625,7 +638,7 @@ export default class Spaces extends View {
         const icon = prog?.icon ? (prog.tint ? svg(prog.icon).size(14).flex_none().text_color(t.foreground) : image(prog.icon).w(14).h(14).flex_none()) : svg("icons/shell.svg").size(14).flex_none().text_color(t.foreground);
         const name = a ? agentName(a, tab, p.cwd) : this.termName(p, tab, "");
         return linkRow(p.terminal, icon, name,
-          () => { if (space && !space.active) run("space.select", { id: space.id }); run("pane.focus", { pane: p.pane }); }, a ? BOT : CPU);
+          () => { if (space && !space.active) run("space.select", { id: space.id }); goPane(p); }, a ? BOT : CPU);
       }),
       ...kids.map((k) => {
         const agent = Boolean(k.program?.agent || isAgentProgram(k.agent) || this.frame.ag.some((x) => x.address === k.address));
@@ -1118,7 +1131,7 @@ export default class Spaces extends View {
       // SSH'd elsewhere: lit while its row there is hovered, and hovering it lights that one (sshRows).
       const sshed = this.sshedTo(p.terminal, "self");
       const row = lit(h_flex().id(`term-${p.terminal}`), this.hoverLink?.source === p.terminal && this.hoverLink).h(two ? 36 : 26).flex_none().pl(4 + indent).pr(8).gap(8).items_center().rounded(7)
-        .when(space.active && p.focused && !picked, (el) => el.bg(t.hover))
+        .when(space.active && focusedHere(p) && !picked, (el) => el.bg(t.hover))
         .when(picked, (el) => el.bg(t.accent + "38"))
         .hover((s) => s.bg(t.hover))
         .on_hover((on, cx) => {
@@ -1141,7 +1154,7 @@ export default class Spaces extends View {
             cx.notify();
           }
           if (!space.active) run("space.select", { id: space.id });
-          run("pane.focus", { pane: p.pane });
+          goPane(p);
         })
         .on_mouse_down("right", (_e, cx) => {
           cx.stop_propagation();
@@ -2916,9 +2929,9 @@ export default class Spaces extends View {
       const a = byPane.get(p.pane), prog = (a ?? p).program;
       return h_flex().id(`rail-${p.terminal}`).h(24).flex_none().gap(3).items_center().justify_center().rounded(6).cursor_pointer()
         .tooltip(`${agentName(a, tab, p.cwd)}${says[a.status] ? ` \u00b7 ${says[a.status]}` : ""}`)
-        .when(space.active && p.focused, (el) => el.bg(t.hover))
+        .when(space.active && focusedHere(p), (el) => el.bg(t.hover))
         .hover((s) => s.bg(t.hover))
-        .on_click(() => { if (!space.active) run("space.select", { id: space.id }); run("pane.focus", { pane: p.pane }); })
+        .on_click(() => { if (!space.active) run("space.select", { id: space.id }); goPane(p); })
         .on_mouse_down("right", (_e, cx) => {
           cx.stop_propagation();
           openOverlay({ mod: "over9k-menu", kind: "popup", width: 220, height: 300, props: { tab: "pane", target: { pane: p.pane, terminal: p.terminal } } });

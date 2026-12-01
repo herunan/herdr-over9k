@@ -16,7 +16,7 @@ import { props, closeOverlay, openOverlay, theme, shared, setShared, home, appHo
 
 export const DEFAULTS = { keepUpToDate: false, handoffRule: false, todos: true, todoLog: true, todoSync: false, timeline: true, extensions: true, preview: true, claudeStatus: false, agyStatus: false, todoFile: false, layout: "expanded", model: true, effort: true, context: true, since: true, cache: true, github: true, dirty: true, sync: true, prs: true, stars: true, issues: true,
   subModel: true, subEffort: true, subContext: true, subTime: true,
-  usage: true, usageClaude: true, usageCodex: true, usageGemini: true, checkUpdates: true, logo: null, askIdle: false, translucent: false,
+  usage: true, usageClaude: true, usageCodex: true, usageGemini: true, checkUpdates: true, logo: null, askIdle: false, translucent: false, tabs: true,
   voice: false };
 // The To-do panel (over9k-todos) and the `todo` command agents use.
 const TODO_ITEMS = [
@@ -121,6 +121,12 @@ export default class SidebarOptions extends View {
     this.page = "folders"; // Options' page (PAGES)
     this.claude = {}; // what ~/.claude/settings.json has of Over9k's (readClaude)
     this.readClaude();
+    // Voice: /superwhisper on|off in an agent also sets new agents' default
+    // (voice-hook.sh writes voice-popup), so the box follows that file.
+    readTextFile(`${home()}/.cache/over9k/voice-popup`).then((v) => {
+      const on = (v ?? "").trim() === "on", o = shared("sidebar.options") ?? {};
+      if (v != null && Boolean(o.voice) !== on) setShared("sidebar.options", { ...DEFAULTS, ...o, voice: on });
+    }).catch(() => null);
     cx.timer.every(500, (cx) => { if (this.dirty) { this.dirty = false; cx.notify(); } });
     this.topic = 0; // Help's page (helpTopics)
     this.setup = Boolean(props()?.setup); // setup mode: over9k's first run, or Run setup again
@@ -331,7 +337,7 @@ export default class SidebarOptions extends View {
     if (this.page === "voice") return page
       .child(group("Voice", "Answer your agents by voice.", true))
       .when(Boolean(this.swHere), (el) => el
-        .child(check(["voice", "Superwhisper pop-up for new agents", "Answer by voice when one finishes. /superwhisper on or off changes it for that agent"])))
+        .child(check(["voice", "Superwhisper pop-up for new agents", "Answer by voice when one finishes. /superwhisper on or off in an agent changes it for that one and for new ones"])))
       .when(!this.swHere, (el) => el.child(div().pt(4).text_size(12).text_color(t.dim).child("Needs Superwhisper (superwhisper.com) and its Claude Code plugin, on macOS.")));
     if (this.page === "timeline") return page
       .child(group("Timeline", "Your prompts in the agent you're in, in the right panel: what it did, how long it worked, when it finished, tokens.", true))
@@ -351,7 +357,8 @@ export default class SidebarOptions extends View {
       .child(div().pt(8).text_size(11).text_color(t.dim).child("Codex and Pi need none. While one is on, it shows instead of any session footer you set up yourself; yours comes back when it's off. Applies to agents you start next."));
     if (this.page === "look") return page
       .child(group("Look", "The window itself. Colours stay your theme's.", true))
-      .child(check(["translucent", "Translucent", "Frosted glass: the sidebar and bars show what's behind the window, blurred. Terminals stay solid. The blur needs macOS, Windows, or a Wayland desktop that does it, such as KDE"]));
+      .child(check(["translucent", "Translucent", "Frosted glass: the sidebar and bars show what's behind the window, blurred. Terminals stay solid. The blur needs macOS, Windows, or a Wayland desktop that does it, such as KDE"]))
+      .child(check(["tabs", "Tabs in the top bar", "On: the space's tabs and a + above the panes. Off: the bar keeps only its panel buttons; the sidebar lists every agent and terminal"]));
     if (this.page === "logo") return page
       .child(group("Logo", "Your company's logo in the sidebar's header, in place of Herdr's icon and as high. SVG, PNG or JPEG.", true))
       .child(this.logoSlot(t, o, "light", "Light themes", "#ffffff"))

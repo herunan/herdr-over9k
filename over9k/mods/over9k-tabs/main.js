@@ -1,7 +1,7 @@
 // Clone of the shipped tabs mod: the close button and right-click menu ask through
 // over9k-close / over9k-menu (terminals and agents, not tabs).
 import { View, div, svg, image } from "gpui-kit";
-import { h_flex } from "gpui-base";
+import { h_flex, Popup } from "gpui-base";
 import { spaces, panes, agents, run, openOverlay, theme, window, shared, setShared, layout, settings, home, readTextFile, exec, checking } from "herdr";
 import { plan, asks } from "./close-plan.js";
 import { agentTask } from "./agent-name.js";
@@ -83,6 +83,14 @@ export default class Tabs extends View {
       props: { pane: term?.pane, terminal: agent.address, tab: c.id, alone, value: (!/^(\d+|tb?[0-9a-z]+)$/.test(c.name) && c.name !== agent.program?.name ? c.name : "") || agentTask(agent, term?.cwd), title: `Rename ${agent.program?.name ?? "agent"} session` } });
   }
 
+  // A panel button's name, at once, in a small label just below it (the button
+  // keeps its size, so nothing moves under the pointer).
+  hint(t, id, label, el) {
+    return Popup.new(`hint-${id}`, el).anchor("top_center")
+      .when(this.hoverPanel === id, (p) => p.content(h_flex().mt(6).px(8).h(22).items_center().rounded(6)
+        .bg(t.popover ?? t.raised).border_1().border_color(t.border).text_size(11.5).text_color(t.foreground).child(label)));
+  }
+
   render() {
     const t = theme();
     const space = spaces().find(p => p.active);
@@ -132,6 +140,7 @@ export default class Tabs extends View {
     const enabled = shared("workspace.panels") ?? ["files", "changes"];
     // Options › To-do off: no button, and the panel closes if it's showing the list.
     const todosOn = (shared("sidebar.options") ?? {}).todos !== false;
+    const tabsOn = (shared("sidebar.options") ?? {}).tabs !== false;
     if (!todosOn && panel && !panel.hidden && body?.active === "todos") run("layout.hide", { id: "panel" });
     const timelineOn = (shared("sidebar.options") ?? {}).timeline !== false;
     if (!timelineOn && panel && !panel.hidden && body?.active === "prompts") run("layout.hide", { id: "panel" });
@@ -156,7 +165,8 @@ export default class Tabs extends View {
     if (!previewOn && previewFull) run("layout.select", { stack: "work-main", child: "main" });
     const previewButton = () => {
       const on = previewSide || previewFull;
-      return h_flex().id("panel-preview").h(26).px(8).gap(5).flex_none().items_center().rounded(6)
+      return this.hint(t, "preview", "Preview", h_flex().id("panel-preview").h(26).w(28).flex_none().items_center().justify_center().rounded(6)
+        .on_hover((h, cx) => { if (h ? this.hoverPanel !== "preview" : this.hoverPanel === "preview") { this.hoverPanel = h ? "preview" : null; cx.notify(); } })
         .text_size(12).bg(on ? t.selected : t.chrome).text_color(on ? t.foreground : t.muted)
         .hover(s => s.bg(t.hover)).on_mouse_down("left", stop)
         .on_click(() => {
@@ -165,13 +175,15 @@ export default class Tabs extends View {
           if (on) return;
           if (workMain && (shared("over9k.preview") ?? {}).mode === "full") return run("layout.select", { stack: "work-main", child: "preview-full" });
           run("layout.select", { stack: "panel-body", child: "preview" }); run("layout.show", { id: "panel" });
-        }).child(svg("mods/over9k-preview/icons/preview.svg").size(14)).child("Preview");
+        }).child(svg("mods/over9k-preview/icons/preview.svg").size(14)));
     };
     // One side panel for the window: Files, Changes or To-do stays as you left it
     // when you switch space, tab or pane (Herdr's tabs remember it per space).
     const panelButton = (id, label, icon) => {
       const on = panel && !panel.hidden && body?.active === id;
-      return h_flex().id(`panel-${id}`).h(26).px(8).gap(5).flex_none().items_center().rounded(6)
+      // An icon; its name opens out beside it on hover.
+      return this.hint(t, id, label, h_flex().id(`panel-${id}`).h(26).w(28).flex_none().items_center().justify_center().rounded(6)
+        .on_hover((h, cx) => { if (h ? this.hoverPanel !== id : this.hoverPanel === id) { this.hoverPanel = h ? id : null; cx.notify(); } })
         .text_size(12).bg(on ? t.selected : t.chrome).text_color(on ? t.foreground : t.muted)
         .hover(s => s.bg(t.hover)).on_mouse_down("left", stop)
         .on_click(() => {
@@ -180,13 +192,15 @@ export default class Tabs extends View {
             if (id === "prompts") this.timelineAt = Date.now();
             run("layout.select", { stack: "panel-body", child: id }); run("layout.show", { id: "panel" });
           }
-        }).child(svg(icon).size(14)).child(label);
+        }).child(svg(icon).size(14)));
     };
     return h_flex().size_full().min_w(0).px(10).pl(lightsPadding).gap(3).items_center().bg(t.chrome).border_b(1).border_color(t.border)
       .on_mouse_up("left", () => { this.pressed = null; })
       .on_scroll_wheel(e => { if (Math.abs(e.delta.y) >= 1) run(e.delta.y > 0 ? "tab.prev" : "tab.next"); })
-      .child(h_flex().id("tab-scroll").flex_1().min_w(0).h_full().items_center().gap(3).overflow_x_scrollbar().children(shown.map(item)))
-      .child(button("tab-new", "+", () => openOverlay({ mod: "new-menu", kind: "popup", width: 250, height: 512 })))
+      // Options › Look › Tabs in the top bar off: the sidebar lists them instead.
+      .when(tabsOn, el => el.child(h_flex().id("tab-scroll").flex_1().min_w(0).h_full().items_center().gap(3).overflow_x_scrollbar().children(shown.map(item)))
+        .child(button("tab-new", "+", () => openOverlay({ mod: "new-menu", kind: "popup", width: 250, height: 512 }))))
+      .when(!tabsOn, el => el.child(div().flex_1()))
       .when(enabled.includes("files"), el => el.child(panelButton("files", "Files", "mods/files/file.svg")))
       .when(enabled.includes("changes"), el => el.child(panelButton("changes", "Changes", "mods/changes/changes.svg")))
       // To-dos per project, shared with agents (over9k-todos).

@@ -14,7 +14,7 @@
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, TextView } from "gpui-base";
-import { theme, exec, home, appHome, focused, agents, panes, readTextFile, hc } from "herdr";
+import { theme, exec, home, appHome, focused, agents, panes, readTextFile, hc, shared } from "herdr";
 
 // Python 3 runs as "python3", else "python" (as on Windows): found once.
 let PY = null;
@@ -73,7 +73,9 @@ export default class Prompts extends View {
   // The agent you're in (else the last one), its transcript, re-read when it grows.
   follow(cx) {
     const f = focused();
-    const here = f?.agent ?? (f?.terminal && agents().some((a) => a.address === f.terminal) ? f.terminal : null);
+    // In an agent's Chat view (over9k-chat), the chat stands for its terminal.
+    const chat = f?.pane ? (shared("over9k-chat.panes") ?? {})[f.pane] : null;
+    const here = f?.agent ?? (f?.terminal && agents().some((a) => a.address === f.terminal) ? f.terminal : null) ?? (chat && agents().some((a) => a.address === chat) ? chat : null);
     if (here && here !== this.agent) { this.agent = here; this.transcript = null; this.size = null; this.open = null; this.at = 0; this.prompts = []; cx.notify(); }
     if (!this.agent || this.busy) return;
     this.busy = true;

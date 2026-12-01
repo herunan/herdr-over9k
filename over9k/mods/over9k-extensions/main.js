@@ -24,7 +24,7 @@
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, TextView, InputState, Input, ScrollHandle } from "gpui-base";
-import { theme, exec, home, appHome, focused, agents, panes, spaces, layout, readTextFile, run, checking } from "herdr";
+import { theme, exec, home, appHome, focused, agents, panes, spaces, layout, readTextFile, run, checking, props, openOverlay, closeOverlay, shared, setShared } from "herdr";
 
 // Python 3 runs as "python3", else "python" (as on Windows): found once.
 let PY = null;
@@ -101,8 +101,14 @@ export default class Extensions extends View {
   init(_props, cx) {
     this.handle = cx.focus_handle();
     this.scroll = ScrollHandle.new();
-    try { this.tab = localStorage.getItem("extensions.tab") || "skills"; } catch { this.tab = "skills"; }
+    // Browse: this copy opened as a window (props {browse: kind}) to find and add
+    // more: the marketplaces, their skills and plugins, a new MCP server. The
+    // panel lists what you have, with a Browse button that opens it.
+    this.browse = props()?.browse ?? null;
+    if (this.browse) this.tab = KINDS.includes(this.browse) ? this.browse : "skills";
+    else { try { this.tab = localStorage.getItem("extensions.tab") || "skills"; } catch { this.tab = "skills"; } }
     if (!KINDS.includes(this.tab)) this.tab = "skills";
+    if (this.browse === "mcp") this.adding = "server";
     this.pick = null; // the agent tab you clicked (null: the pane's)
     this.paneAgent = null; // the agent of the pane you're in
     this.data = {}; // kind -> the last good answer (kept on screen while reloading)
@@ -128,7 +134,7 @@ export default class Extensions extends View {
     this.armed = null; // the key asking "Click again" before it removes
     this.notice = false; // a plugin changed: restart agents to pick it up
     this.reading = null; // { skill, text }: a SKILL.md read in full
-    this.adding = null; // "market" | "server": its fields show
+    this.adding = this.adding ?? null; // "market" | "server": its fields show
     this.typing = new Set(); // the fields that have the keyboard
     this.rows = []; // the keyboard's rows, as last drawn: { key, fn }
     this.rowKid = []; // each row's place among the list's children (to scroll to it)
@@ -150,6 +156,7 @@ export default class Extensions extends View {
   // Whether this copy shows: the panel open on Extensions (on its own, outside
   // Over9k's panel, always).
   shown() {
+    if (this.browse) return true;
     const root = layout(), body = find(root, "panel-body");
     if (!body || !find(body, "extensions")) return true;
     return body.active === "extensions" && !find(root, "panel")?.hidden;
@@ -158,6 +165,10 @@ export default class Extensions extends View {
   // The folder and agent you're in, from each render (focus is live data): a new
   // folder loads Skills and MCP again (Plugins don't depend on it), once shown.
   track(cx) {
+    // Something installed or removed in the Browse window: this list again.
+    const changed = shared("over9k-extensions.changed") ?? 0;
+    if (!this.browse && changed !== (this.changedSeen ?? changed)) { this.stale.skills = true; this.stale.plugins = true; this.stale.mcp = true; this.notice = true; }
+    this.changedSeen = changed;
     const f = focused(), s = spaces().find((x) => x.active);
     // A focused panel has no terminal: the last pane's agent and folder stay
     // (else clicking the panel would load MCP again), until the space changes.
@@ -256,7 +267,8 @@ export default class Extensions extends View {
   setTab(tab, cx) {
     if (tab === this.tab) return;
     this.tab = tab;
-    try { localStorage.setItem("extensions.tab", tab); } catch {}
+    if (!this.browse) { try { localStorage.setItem("extensions.tab", tab); } catch {} }
+    if (this.browse && tab === "mcp" && !this.adding) this.adding = "server";
     this.leave();
     if (this.stale[tab] || (!this.data[tab] && !this.loading[tab])) this.load(tab, cx);
     else if (tab === "plugins" && this.query.trim() !== this.asked) this.askCatalog(cx);
@@ -285,9 +297,9 @@ export default class Extensions extends View {
 
   // A button's command, through the script: `then` on success, else the red
   // line under its row (with `retry`, a way to try it in a terminal).
-  act(key, label, agent, args, cx, then, retry = null) {
+  act(key, label, agent, args, cx, then, retry = null, undo = null) {
     if (this.busy[key]) return;
-    this.busy[key] = label;
+    this.busy[key] = label ?? "";
     delete this.fail[key];
     this.armed = null;
     cx.spawn(async (cx) => {
@@ -300,7 +312,7 @@ export default class Extensions extends View {
       }
       delete this.busy[key];
       if (r.ok) then?.(cx);
-      else this.fail[key] = { text: tail(r.err) || tail(r.out) || "It didn't work", retry };
+      else { undo?.(); this.fail[key] = { text: tail(r.err) || tail(r.out) || "It didn't work", retry }; }
       cx.notify();
     });
     cx.notify();
@@ -308,8 +320,30 @@ export default class Extensions extends View {
 
   // A plugin changed: its list and the skills again (a plugin brings skills),
   // MCP next time it shows (one may bring servers), and the restart notice.
+  // A small icon button for a row (20 px, no gap between its kind).
+  miniIcon(t, id, icon, tip, fn) {
+    return div().id(id).size(20).flex_none().flex().items_center().justify_center().rounded(5).cursor_pointer()
+      .text_color(t.dim).hover((s) => s.bg(t.hover).text_color(t.foreground)).tooltip(tip)
+      .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+      .on_click((_e, cx) => { cx.stop_propagation(); fn(cx); cx.notify(); })
+      .child(icon);
+  }
+
+  // A skill's or plugin's switch: a little track with its knob, accent when on.
+  skillSwitch(t, key, s, fn) {
+    const on = !s.off, busy = this.busy[key];
+    return div().id(`sw-${key}`).flex_none().w(26).h(14).rounded(7).p(2).flex().items_center().cursor_pointer()
+      .when(on, (el) => el.bg(t.accent).justify_end()).when(!on, (el) => el.bg(t.border).justify_start())
+      .when(Boolean(busy), (el) => el.opacity(0.6))
+      .tooltip(on ? "Disable" : "Enable")
+      .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+      .on_click((_e, cx) => { cx.stop_propagation(); if (busy == null) fn(cx); })
+      .child(div().size(10).rounded(5).bg(on ? t.accent_foreground : t.dim));
+  }
+
   pluginChanged(cx) {
     this.notice = true;
+    setShared("over9k-extensions.changed", Date.now());
     this.load("plugins", cx);
     this.load("skills", cx);
     this.stale.mcp = true;
@@ -376,10 +410,12 @@ export default class Extensions extends View {
   key(e, cx) {
     const k = e.key, inForm = this.typing.has("market") || this.typing.has("srvName") || this.typing.has("srvTarget");
     if (k === "escape") {
-      if (this.reading) this.reading = null;
+      if (this.asking) this.asking = null;
+      else if (this.reading) this.reading = null;
       else if (this.adding) this.adding = null;
       else if (this.open) this.open = null;
       else if (this.typing.has("search")) this.search.blur();
+      else if (this.browse) return closeOverlay(props()?.overlay);
       else return;
       this.handle.focus();
     } else if (this.reading || inForm) return;
@@ -405,7 +441,8 @@ export default class Extensions extends View {
       .on_key_down((e, cx) => this.key(e, cx));
 
     // Small pieces, in the To-do and Timeline panels' sizes.
-    const badge = (text, color = t.muted) => div().flex_none().px(5).py(1).rounded(4).border_1().border_color(t.border).text_size(10).text_color(color).child(text);
+    // Badges, names and versions give way on a narrow panel: they shrink and cut off.
+    const badge = (text, color = t.muted) => div().flex_shrink(1).min_w(0).max_w(140).truncate().px(5).py(1).rounded(4).border_1().border_color(t.border).text_size(10).text_color(color).child(text);
     const dim = (text, color = t.dim) => div().px(8).py(6).text_size(12).text_color(color).whitespace_normal().child(text);
     const iconButton = (id, icon, tip, fn, size = 14) => div().id(id).size(26).flex_none().flex().items_center().justify_center().rounded(6).cursor_pointer()
       .text_color(t.dim).hover((s) => s.bg(t.hover).text_color(t.foreground)).tooltip(tip)
@@ -471,7 +508,7 @@ export default class Extensions extends View {
     // the Timeline's cards; the pointer's row is kept for on-hover buttons.
     const rowBox = (key, i, fn) => {
       const on = this.open === key, picked = this.keys && this.at === i;
-      return v_flex().id(`row-${key}`).flex_none().px(8).py(6).gap(2).rounded(8).cursor_pointer().border_1()
+      return v_flex().id(`row-${key}`).flex_none().w_full().min_w(0).overflow_hidden().px(8).py(6).gap(2).rounded(8).cursor_pointer().border_1()
         .bg(on || picked ? t.raised : t.background).border_color(on ? t.accent : t.background).hover((s) => s.bg(t.hover))
         .on_hover((h, cx) => { this.hover = h ? key : this.hover === key ? null : this.hover; cx.notify(); })
         .on_click((_e, cx) => { this.at = i; this.keys = false; fn(cx); });
@@ -494,15 +531,51 @@ export default class Extensions extends View {
       const a = A("skills");
       problems("skills", a);
       const list = (a?.skills ?? []).filter((s) => matches(q, s.name, s.description, s.from));
+      const catalog = a?.catalog ?? [];
+      if (!this.browse) {
       if (a && !(a.skills ?? []).length) kids.push(dim("No skills yet"));
       else if (!list.length && q) kids.push(dim("No skill matches"));
       for (const s of list) {
         const key = `${agent}:s:${s.path}`, i = reg(key, (cx) => this.read(s, cx));
+        // On or off (Claude Code's skillOverrides): an off skill isn't offered to
+        // the agent or as a /command, from the next session (or /reload-plugins).
+        // It flips at once; the setting is written meanwhile (flipped back if it fails).
+        const sw = agent === "claude" && s.key ? this.skillSwitch(t, key, s, (cx) => {
+          const was = s.off;
+          s.off = !was;
+          this.notice = true;
+          this.act(key, null, "claude", ["skill", was ? "on" : "off", s.key], cx, null, null, () => { s.off = was; });
+        }) : null;
         kids.push(rowBox(key, i, (cx) => this.read(s, cx))
           .child(h_flex().gap(6).items_center()
-            .child(div().flex_1().min_w(0).truncate().text_size(13).child(s.name))
-            .when(Boolean(s.from), (el) => el.child(badge(s.from))))
+            .child(div().flex_1().min_w(0).truncate().text_size(13).text_color(s.off ? t.dim : t.foreground).child(s.name))
+            .when(Boolean(s.from), (el) => el.child(badge(s.from)))
+            .when(Boolean(sw), (el) => el.child(sw)))
           .when(Boolean(s.description), (el) => el.child(twoLines(s.description))));
+        if (this.fail[key]) kids.push(failLine(key));
+      }
+      }
+      // Browse: skills in the marketplaces' plugins not installed yet (what's on
+      // disk; extensions.py's catalog). Install installs the plugin a skill is in;
+      // a click reads its SKILL.md first.
+      if (this.browse && agent !== "claude") kids.push(dim(`Browse ${LABEL[agent]}'s skills with /skills in ${LABEL[agent]}.`));
+      if (this.browse && agent === "claude") {
+        const found = catalog.filter((s) => matches(q, s.name, s.description, s.plugin, s.pluginDescription));
+        kids.push(heading("In the marketplaces", catalog.length));
+        if (!found.length) kids.push(dim(q ? "No skill in the marketplaces matches" : "Nothing more to add"));
+        for (const s of found) {
+          const key = `${agent}:c:${s.path}`, i = reg(key, (cx) => this.read(s, cx)), pk = `${agent}:a:${s.plugin}`;
+          const install = (cx) => this.act(pk, "Installing…", agent, ["plugin", "install", s.plugin], cx, (cx) => this.pluginChanged(cx),
+            (cx) => this.terminal(`Install: ${s.plugin.split("@")[0]}`, agent, ["plugin", "install", s.plugin], cx));
+          kids.push(rowBox(key, i, (cx) => this.read(s, cx))
+            .child(h_flex().gap(6).items_center()
+              .child(div().flex_1().min_w(0).truncate().text_size(13).child(s.name))
+              .child(badge(s.from))
+              .child(button(`install-${key}`, "Install", install, { busy: this.busy[pk], strong: true })))
+            .when(Boolean(s.description), (el) => el.child(twoLines(s.description))));
+          if (this.fail[pk]) kids.push(failLine(pk));
+        }
+        if (a?.elsewhere) kids.push(dim(`${a.elsewhere} more plugins are hosted outside their marketplace: their skills show here once installed (Plugins › Browse).`));
       }
     } else if (this.tab === "plugins" && !waiting("plugins")) {
       // `do` takes plugin commands for Claude Code only; Codex's come read-only
@@ -511,58 +584,49 @@ export default class Extensions extends View {
       if (!a && agent === "codex") kids.push(dim("Over9k can't list Codex's plugins yet"));
       else {
         problems("plugins", a);
+        if (!this.browse) {
         if (this.notice) kids.push(h_flex().id("plugin-notice").mx(0).my(4).px(10).py(6).gap(8).items_center().rounded(8)
           .bg(wash(t.accent, "1f") ?? t.raised).text_size(12).text_color(t.foreground)
           .child(div().flex_1().min_w(0).whitespace_normal().child("Restart running agents, or run /reload-plugins in them, to pick this up."))
           .child(close("notice-x", () => { this.notice = false; })));
         // Installed: click to see what it adds and its buttons.
         const inst = (a?.installed ?? []).filter((p) => matches(q, p.name, p.marketplace, p.description));
-        kids.push(heading("Installed", (a?.installed ?? []).length));
         if (!(a?.installed ?? []).length) kids.push(dim("No plugins installed"));
         else if (!inst.length) kids.push(dim("No installed plugin matches"));
         for (const p of inst) {
           const key = `${agent}:p:${p.id}`, i = reg(key, toggle(key), true), on = this.open === key, what = adds(p.has);
           kids.push(rowBox(key, i, toggle(key))
             .child(h_flex().gap(6).items_center()
-              .child(div().flex_none().max_w(180).truncate().text_size(13).text_color(p.enabled ? t.foreground : t.muted).child(p.name))
+              .child(div().flex_shrink(1).min_w(0).max_w(180).truncate().text_size(13).text_color(p.enabled ? t.foreground : t.muted).child(p.name))
               .child(div().flex_1().min_w(0).truncate().text_size(11).text_color(t.dim).child(p.marketplace ?? ""))
-              .when(!p.enabled, (el) => el.child(badge("disabled", t.dim)))
-              .when(Boolean(p.version), (el) => el.child(div().flex_none().text_size(11).text_color(t.dim).child(p.version))))
+              .when(Boolean(p.version) && p.version !== "unknown", (el) => el.child(div().flex_shrink(1).min_w(0).max_w(80).truncate().text_size(11).text_color(t.dim).child(p.version)))
+              // On or off, as a skill's: Claude Code's plugin enable / disable.
+              // Update (an up arrow) and Uninstall (a package, minus), close together;
+              // Uninstall asks first, under the row.
+              .when(mine, (el) => el.child(h_flex().flex_none().gap(0).items_center()
+                .child(this.miniIcon(t, `upd-${key}`, this.busy[key] === "Updating…" ? svg(`${ICON}/refresh.svg`).size(13).spin(900) : svg(`${ICON}/update.svg`).size(13), "Update",
+                  (cx) => this.act(key, "Updating…", agent, ["plugin", "update", p.id], cx, (cx) => this.pluginChanged(cx))))
+                .child(this.miniIcon(t, `rm-${key}`, svg(`${ICON}/uninstall.svg`).size(13), "Uninstall", () => { this.asking = key; }))))
+              .when(mine, (el) => el.child(this.skillSwitch(t, key, { off: !p.enabled }, (cx) => {
+                // Flips at once; Claude Code's enable / disable runs meanwhile.
+                const was = p.enabled;
+                p.enabled = !was;
+                this.act(key, null, agent, ["plugin", was ? "disable" : "enable", p.id], cx, (cx) => this.pluginChanged(cx), null, () => { p.enabled = was; });
+              }))))
             .when(on, (el) => el
               .when(Boolean(p.description), (el) => el.child(div().pt(2).text_size(11.5).line_height("16px").whitespace_normal().text_color(t.muted).child(p.description)))
               .when(Boolean(what), (el) => el.child(div().text_size(11).text_color(t.dim).child(`Adds ${what}`)))
-              .when(mine, (el) => el.child(h_flex().pt(4).gap(5).flex_wrap()
-                .when(Boolean(this.busy[key]), (el) => el.child(button(`busy-${key}`, "", () => {}, { busy: this.busy[key] })))
-                .when(!this.busy[key], (el) => el
-                  .child(button(`toggle-${key}`, p.enabled ? "Disable" : "Enable", (cx) => this.act(key, p.enabled ? "Disabling…" : "Enabling…", agent, ["plugin", p.enabled ? "disable" : "enable", p.id], cx, (cx) => this.pluginChanged(cx))))
-                  .child(button(`update-${key}`, "Update", (cx) => this.act(key, "Updating…", agent, ["plugin", "update", p.id], cx, (cx) => this.pluginChanged(cx))))
-                  .child(removeButton(`uninstall-${key}`, key, "Uninstall", (cx) => this.act(key, "Removing…", agent, ["plugin", "uninstall", p.id], cx, (cx) => this.pluginChanged(cx)))))))));
+              // While Update or Uninstall runs: what it's doing.
+              .when(mine && Boolean(this.busy[key]), (el) => el.child(h_flex().pt(4).child(button(`busy-${key}`, "", () => {}, { busy: this.busy[key] }))))));
+          if (this.asking === key) kids.push(h_flex().id(`ask-${key}`).mx(8).mb(4).px(10).py(7).gap(8).items_center().rounded(8)
+            .border_1().border_color(t.ansi1).text_size(12)
+            .child(div().flex_1().min_w(0).whitespace_normal().child(`Uninstall ${p.name}?`))
+            .child(button(`ask-yes-${key}`, "Uninstall", (cx) => { this.asking = null; this.act(key, "Removing…", agent, ["plugin", "uninstall", p.id], cx, (cx) => this.pluginChanged(cx)); }, { tone: t.ansi1 }))
+            .child(button(`ask-no-${key}`, "Cancel", () => { this.asking = null; })));
           if (this.fail[key]) kids.push(failLine(key));
         }
-        // Browse: the catalog, most installed first, searched by the script.
-        const avail = mine ? a?.available ?? [] : [];
-        if (!mine) kids.push(dim(`Browse and install ${LABEL[agent]}'s plugins with /plugins in ${LABEL[agent]}.`));
-        else kids.push(heading("Browse", null, this.loading.plugins ? div().text_color(t.dim).child(q ? "Searching…" : "Loading…") : null));
-        if (mine && !avail.length) kids.push(dim(q ? "No plugin in the marketplaces matches" : "Nothing more to install"));
-        for (const p of avail) {
-          const key = `${agent}:a:${p.id}`, i = reg(key, toggle(key), true), on = this.open === key;
-          const install = (cx) => this.act(key, "Installing…", agent, ["plugin", "install", p.id], cx, (cx) => this.pluginChanged(cx),
-            (cx) => this.terminal(`Install: ${p.name}`, agent, ["plugin", "install", p.id], cx));
-          kids.push(rowBox(key, i, toggle(key))
-            .child(h_flex().gap(6).items_center()
-              .child(div().flex_none().max_w(170).truncate().text_size(13).child(p.name))
-              .child(div().flex_1().min_w(0).truncate().text_size(11).text_color(t.dim).child(p.marketplace ?? ""))
-              .when(p.installs != null, (el) => el.child(div().flex_none().text_size(11).text_color(t.dim).child(`${count(p.installs)} install${p.installs === 1 ? "" : "s"}`)))
-              .when(mine, (el) => el.child(button(`install-${key}`, "Install", install, { busy: this.busy[key], strong: true }))))
-            .when(Boolean(p.description), (el) => el.child(on
-              ? div().text_size(11.5).line_height("16px").whitespace_normal().text_color(t.muted).child(p.description)
-              : twoLines(p.description)))
-            .when(on && Boolean(p.version), (el) => el.child(div().text_size(11).text_color(t.dim).child(`Version ${p.version}`))));
-          if (this.fail[key]) kids.push(failLine(key));
         }
-        if (avail.length && a?.total != null) kids.push(h_flex().px(8).py(6).gap(8).items_center().text_size(11.5).text_color(t.dim)
-          .child(div().child(`Showing ${thousands(avail.length)} of ${thousands(a.total)}`))
-          .when(a.total > avail.length, (el) => el.child(link("catalog-more", "Show more", (cx) => { this.limit = avail.length + PAGE; this.load("plugins", cx); }))));
+        if (this.browse) {
         // The marketplaces: × removes one (asking once more), + Add takes
         // "owner/repo", a URL or a path, Update refreshes their catalogs.
         if (mine) {
@@ -588,13 +652,39 @@ export default class Extensions extends View {
             .child(div().text_size(11).text_color(t.dim).child(this.busy["claude:mk:add"] ?? "Enter adds it, Esc cancels")));
           for (const key of Object.keys(this.fail).filter((k) => k.startsWith("claude:mk:"))) kids.push(failLine(key));
         }
+        // Browse: the catalog, most installed first, searched by the script.
+        const avail = mine ? a?.available ?? [] : [];
+        if (!mine) kids.push(dim(`Browse and install ${LABEL[agent]}'s plugins with /plugins in ${LABEL[agent]}.`));
+        else kids.push(heading("In the marketplaces", null, this.loading.plugins ? div().text_color(t.dim).child(q ? "Searching…" : "Loading…") : null));
+        if (mine && !avail.length) kids.push(dim(q ? "No plugin in the marketplaces matches" : "Nothing more to install"));
+        for (const p of avail) {
+          const key = `${agent}:a:${p.id}`, i = reg(key, toggle(key), true), on = this.open === key;
+          const install = (cx) => this.act(key, "Installing…", agent, ["plugin", "install", p.id], cx, (cx) => this.pluginChanged(cx),
+            (cx) => this.terminal(`Install: ${p.name}`, agent, ["plugin", "install", p.id], cx));
+          kids.push(rowBox(key, i, toggle(key))
+            .child(h_flex().gap(6).items_center()
+              .child(div().flex_shrink(1).min_w(0).max_w(170).truncate().text_size(13).child(p.name))
+              .child(div().flex_1().min_w(0).truncate().text_size(11).text_color(t.dim).child(p.marketplace ?? ""))
+              .when(p.installs != null, (el) => el.child(div().flex_shrink(1).min_w(0).truncate().text_size(11).text_color(t.dim).child(`${count(p.installs)} install${p.installs === 1 ? "" : "s"}`)))
+              .when(mine, (el) => el.child(button(`install-${key}`, "Install", install, { busy: this.busy[key], strong: true }))))
+            .when(Boolean(p.description), (el) => el.child(on
+              ? div().text_size(11.5).line_height("16px").whitespace_normal().text_color(t.muted).child(p.description)
+              : twoLines(p.description)))
+            .when(on && Boolean(p.version), (el) => el.child(div().text_size(11).text_color(t.dim).child(`Version ${p.version}`))));
+          if (this.fail[key]) kids.push(failLine(key));
+        }
+        if (avail.length && a?.total != null) kids.push(h_flex().px(8).py(6).gap(8).items_center().text_size(11.5).text_color(t.dim)
+          .child(div().child(`Showing ${thousands(avail.length)} of ${thousands(a.total)}`))
+          .when(a.total > avail.length, (el) => el.child(link("catalog-more", "Show more", (cx) => { this.limit = avail.length + PAGE; this.load("plugins", cx); }))));
+        }
       }
     } else if (this.tab === "mcp" && !waiting("mcp")) {
       const a = A("mcp");
       problems("mcp", a);
-      const list = (a?.servers ?? []).filter((s) => matches(q, s.name, s.target, s.note, s.source));
-      if (a && !(a.servers ?? []).length) kids.push(dim("No MCP servers"));
-      else if (!list.length && q) kids.push(dim("No server matches"));
+      const list = this.browse ? [] : (a?.servers ?? []).filter((s) => matches(q, s.name, s.target, s.note, s.source));
+      if (this.browse) kids.push(heading("Add an MCP server", null));
+      if (!this.browse && a && !(a.servers ?? []).length) kids.push(dim("No MCP servers"));
+      else if (!this.browse && !list.length && q) kids.push(dim("No server matches"));
       // Theme colours as the usage rows': green, amber, red; grey otherwise.
       const dot = { connected: t.ansi2, "needs-auth": t.ansi3, failed: t.ansi1 };
       for (const s of list) {
@@ -602,17 +692,28 @@ export default class Extensions extends View {
         // The hint stays until an MCP load that starts after this click answers.
         const signIn = (cx) => { this.hint[key] = this.seq.mcp ?? 0; this.terminal(`Sign in: ${s.name}`, agent, ["mcp", "login", s.name], cx); };
         const auth = s.status === "needs-auth", buttons = [];
-        if (auth) buttons.push(button(`auth-${key}`, "Authenticate", signIn, { strong: true }));
+        if (auth && !s.off) buttons.push(button(`auth-${key}`, "Authenticate", signIn, { strong: true }));
         else if (on && s.login) buttons.push(button(`login-${key}`, "Sign in again", signIn));
-        if (near && s.logout) buttons.push(button(`logout-${key}`, "Log out", (cx) => this.act(key, "Logging out…", agent, ["mcp", "logout", s.name], cx, (cx) => this.load("mcp", cx))));
-        if (near && s.remove) buttons.push(removeButton(`remove-${key}`, key, "Remove", (cx) => this.act(key, "Removing…", agent, ["mcp", "remove", s.name], cx, (cx) => this.load("mcp", cx))));
+        // Log out and Remove as icons, close together (Remove asks first, under the
+        // row); on/off for this folder as /mcp does it, flipped at once.
+        const tools = h_flex().flex_none().gap(0).items_center()
+          .when(Boolean(s.logout), (el) => el.child(this.miniIcon(t, `lo-${key}`, svg(`${ICON}/log-out.svg`).size(13), "Log out",
+            (cx) => this.act(key, "Logging out…", agent, ["mcp", "logout", s.name], cx, (cx) => this.load("mcp", cx)))))
+          .when(Boolean(s.remove), (el) => el.child(this.miniIcon(t, `rm-${key}`, svg(`${ICON}/uninstall.svg`).size(13), "Remove", () => { this.asking = key; })));
+        const sw = agent === "claude" && s.switch ? this.skillSwitch(t, key, s, (cx) => {
+          const was = s.off;
+          s.off = !was;
+          this.notice = true;
+          this.act(key, null, "claude", ["mcp", "switch", was ? "on" : "off", s.name], cx, null, null, () => { s.off = was; });
+        }) : null;
         kids.push(rowBox(key, i, toggle(key))
           .child(h_flex().gap(7).items_center()
             .child(div().size(7).flex_none().rounded(4).bg(dot[s.status] ?? t.dim))
             // "claude.ai Gmail" shows as Gmail: its badge says claude.ai.
-            .child(div().flex_none().max_w(170).truncate().text_size(13).child(s.source === "claude.ai" ? s.name.replace(/^claude\.ai /, "") : s.name))
+            .child(div().flex_shrink(1).min_w(0).max_w(170).truncate().text_size(13).child(s.source === "claude.ai" ? s.name.replace(/^claude\.ai /, "") : s.name))
             .when(Boolean(s.source), (el) => el.child(badge(s.source)))
-            .child(div().flex_1().min_w(0).truncate().text_right().text_size(11).text_color(t.dim).child(s.note ?? "")))
+            .child(div().flex_1().min_w(0).truncate().text_right().text_size(11).text_color(t.dim).child(s.off ? "Off in this folder" : s.status === "connected" ? "" : s.note ?? ""))
+            .child(tools).when(Boolean(sw), (el) => el.child(sw)))
           .when(Boolean(s.target), (el) => el.child(div().pl(14).text_size(11).text_color(t.dim)
             .when(!on, (el) => el.overflow_hidden().whitespace_nowrap().text_ellipsis_middle()).when(on, (el) => el.whitespace_normal())
             .child(s.target)))
@@ -621,6 +722,11 @@ export default class Extensions extends View {
           .when(buttons.length > 0 || Boolean(this.busy[key]), (el) => el.child(h_flex().pl(14).pt(4).gap(5).flex_wrap()
             .children(this.busy[key] ? [button(`busy-${key}`, "", () => {}, { busy: this.busy[key] })] : buttons))));
         // Signing in happens in a terminal tab; this shows the new state once it's done.
+        if (this.asking === key) kids.push(h_flex().id(`ask-${key}`).mx(8).mb(4).px(10).py(7).gap(8).items_center().rounded(8)
+          .border_1().border_color(t.ansi1).text_size(12)
+          .child(div().flex_1().min_w(0).whitespace_normal().child(`Remove ${s.source === "claude.ai" ? s.name.replace(/^claude\.ai /, "") : s.name}?`))
+          .child(button(`ask-yes-${key}`, "Remove", (cx) => { this.asking = null; this.act(key, "Removing…", agent, ["mcp", "remove", s.name], cx, (cx) => this.load("mcp", cx)); }, { tone: t.ansi1 }))
+          .child(button(`ask-no-${key}`, "Cancel", () => { this.asking = null; })));
         if (this.hint[key] != null) kids.push(h_flex().id(`hint-${key}`).mt(2).ml(22).gap(6).items_center().text_size(11).text_color(t.dim)
           .child(div().child("Signed in there? Refresh to see it"))
           .child(link(`hint-refresh-${key}`, "Refresh", (cx) => this.load("mcp", cx), t.accent)));
@@ -628,7 +734,8 @@ export default class Extensions extends View {
       }
       // + Add server: a name, and a URL or the command that starts it.
       const addKey = `${agent}:m:add`;
-      if (this.adding !== "server") kids.push(h_flex().mt(6).px(4).child(link("server-add", "+ Add server", () => { this.adding = "server"; this.srvName.focus(); })));
+      if (!this.browse) {}
+      else if (this.adding !== "server") kids.push(h_flex().mt(6).px(4).child(link("server-add", "+ Add server", () => { this.adding = "server"; this.srvName.focus(); })));
       else kids.push(v_flex().mt(6).mx(0).p(8).gap(5).rounded(8).border_1().border_color(t.border)
         .child(div().text_size(11).text_color(t.dim).child(`New MCP server for ${LABEL[agent]}`))
         .child(Input.new(this.srvName).h(28).px(9).rounded(7).bg(t.raised).text_size(12.5).text_color(t.foreground))
@@ -638,6 +745,7 @@ export default class Extensions extends View {
         .child(h_flex().gap(5)
           .child(button("server-add-go", "Add", (cx) => this.addServer(cx), { busy: this.busy[addKey], strong: true }))
           .child(button("server-add-cancel", "Cancel", () => { this.adding = null; delete this.fail[addKey]; }))));
+      if (this.browse) kids.push(dim("MCP servers also come with plugins: Plugins lists what each adds."));
       if (this.fail[addKey]) kids.push(failLine(addKey));
     }
     this.rows = rows;
@@ -663,11 +771,18 @@ export default class Extensions extends View {
       .child(div().child(TITLE[kind])).when(n(kind) != null, (el) => el.child(div().text_color(t.dim).child(String(n(kind)))));
     return root
       .child(h_flex().h(42).flex_none().px(14).pr(10).gap(8).items_center().border_b(1).border_color(t.border)
-        .child(div().flex_none().font_semibold().child("Extensions"))
+        .child(div().flex_none().font_semibold().child(this.browse ? "Browse extensions" : "Extensions"))
         .when(both, (el) => el.child(h_flex().flex_none().gap(1).p(1).rounded(5).border_1().border_color(t.border).text_size(11)
           .child(segment("claude")).child(segment("codex"))))
         .child(div().flex_1())
-        .child(iconButton("ext-refresh", svg(`${ICON}/refresh.svg`).size(14).when(anyLoading, (el) => el.spin(900)), anyLoading ? "Loading…" : "Refresh", (cx) => this.refresh(cx))))
+        // Browse opens the window for finding more (on the tab you're on).
+        .when(!this.browse && !missing, (el) => el.child(h_flex().id("ext-browse").h(22).px(7).gap(5).flex_none().items_center().rounded(5).cursor_pointer()
+          .border_1().border_color(t.border).text_color(t.muted).text_size(11.5)
+          .hover((s) => s.bg(t.hover).text_color(t.foreground))
+          .on_click(() => openOverlay({ mod: "over9k-extensions", kind: "dialog", width: 0.62, height: 0.8, props: { browse: this.tab } }))
+          .child(svg(`${ICON}/extensions.svg`).size(12)).child("Browse")))
+        .child(iconButton("ext-refresh", svg(`${ICON}/refresh.svg`).size(14).when(anyLoading, (el) => el.spin(900)), anyLoading ? "Loading…" : "Refresh", (cx) => this.refresh(cx)))
+        .when(Boolean(this.browse), (el) => el.child(iconButton("ext-close", svg("mods/pane/close.svg").size(13), "Close", () => closeOverlay(props()?.overlay)))))
       .child(h_flex().min_h(30).flex_none().gap(2).px(8).pt(5).items_center().text_size(11.5).children(KINDS.map(tabChip)))
       .child(v_flex().flex_none().px(8).pt(4).pb(4)
         .child(Input.new(this.search).h(30).px(9).rounded(8).bg(t.raised).text_size(13).text_color(t.foreground)))

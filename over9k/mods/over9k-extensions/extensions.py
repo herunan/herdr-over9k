@@ -266,10 +266,50 @@ def sort_skills(found):
     return sorted(found, key=lambda s: (SOURCE_ORDER.get(s["source"], 9), s["name"].lower(), s["path"]))
 
 
+def claude_skill_catalog(exe, cwd):
+    # The skills in the marketplaces' plugins not installed yet, for the Skills
+    # tab's Browse: read from the marketplaces Claude Code keeps on disk
+    # (~/.claude/plugins/marketplaces/<name>), where a plugin's files sit when its
+    # source is a path in the marketplace. Plugins hosted elsewhere (a url or
+    # another repo) aren't on disk until installed: counted as `elsewhere`.
+    installed = {str(p.get("id") or "") for p in claude_installed_plugins(exe, cwd)[0]}
+    found, elsewhere = [], 0
+    root = os.path.join(HOME, ".claude", "plugins", "marketplaces")
+    for mdir in sorted(glob.glob(os.path.join(glob.escape(root), "*"))):
+        mj = next((f for f in (os.path.join(mdir, ".claude-plugin", "marketplace.json"), os.path.join(mdir, ".cursor-plugin", "marketplace.json")) if os.path.isfile(f)), None)
+        data = read_json(mj) if mj else None
+        if not isinstance(data, dict):
+            continue
+        market = str(data.get("name") or os.path.basename(mdir))
+        for p in data.get("plugins") or []:
+            if not isinstance(p, dict) or not p.get("name"):
+                continue
+            pid = f"{p['name']}@{market}"
+            if pid in installed:
+                continue
+            src = p.get("source")
+            if not isinstance(src, str):
+                elsewhere += 1
+                continue
+            pdir = os.path.normpath(os.path.join(mdir, src))
+            if not under(pdir, mdir):
+                continue
+            for sk in skills_in(os.path.join(pdir, "skills"), "catalog", str(p["name"])):
+                sk.update({"plugin": pid, "marketplace": market, "pluginDescription": str(p.get("description") or "")})
+                found.append(sk)
+    return sorted(found, key=lambda x: (x["name"].lower(), x["plugin"])), elsewhere
+
+
 def cmd_skills(opts):
     cwd = opts.get("cwd")
     claude, codex = find_cli("claude"), find_cli("codex")
-    return {"claude": {"skills": sort_skills(claude_skills(claude, cwd))} if claude else None,
+    catalog, elsewhere = claude_skill_catalog(claude, cwd) if claude else ([], 0)
+    mine = sort_skills(claude_skills(claude, cwd)) if claude else []
+    off = skill_overrides()
+    for sk in mine:
+        sk["key"] = skill_key(sk)
+        sk["off"] = off.get(sk["key"]) == "off" or off.get(sk["name"]) == "off"
+    return {"claude": {"skills": mine, "catalog": catalog, "elsewhere": elsewhere} if claude else None,
             "codex": {"skills": sort_skills(codex_skills(cwd))} if codex else None}
 
 
@@ -564,7 +604,52 @@ def claude_mcp(exe, cwd):
     if code is None or code != 0:
         why = f"{err}." if code is None else f"failed (exit {code}): {last_line(err or out)}"
         return {"servers": [], "error": f"`claude mcp list` {why}"}
-    return {"servers": parse_claude_mcp(out, claude_mcp_sources(cwd))}
+    servers = parse_claude_mcp(out, claude_mcp_sources(cwd))
+    off = set(mcp_disabled(cwd))
+    for sv in servers:
+        sv["off"] = sv.get("name") in off
+        sv["switch"] = bool(cwd)
+    return {"servers": servers}
+
+
+CLAUDE_JSON = os.path.join(HOME, ".claude.json")
+
+
+def mcp_disabled(cwd):
+    # The servers switched off in a folder, as Claude Code's /mcp keeps them:
+    # ~/.claude.json projects[<folder>].disabledMcpServers.
+    data = read_json(CLAUDE_JSON)
+    proj = ((data or {}).get("projects") or {}).get(os.path.normpath(cwd)) if cwd else None
+    v = (proj or {}).get("disabledMcpServers")
+    return [x for x in v if isinstance(x, str)] if isinstance(v, list) else []
+
+
+def set_mcp(cwd, name, on):
+    # Switches a server on or off in a folder, as /mcp does: only that folder's
+    # disabledMcpServers changes. The file is read right before and replaced in one
+    # go, its mode kept; then read again, since a running session can write it too.
+    if not cwd:
+        return {"ok": False, "code": 1, "out": "", "err": "No folder: servers switch off per project."}
+    key = os.path.normpath(cwd)
+    try:
+        with open(CLAUDE_JSON, encoding="utf-8") as f:
+            data = json.load(f)
+        mode = os.stat(CLAUDE_JSON).st_mode & 0o777
+    except (OSError, ValueError) as e:
+        return {"ok": False, "code": 1, "out": "", "err": f"Can't read {CLAUDE_JSON}: {e}"}
+    proj = data.setdefault("projects", {}).setdefault(key, {})
+    off = [x for x in proj.get("disabledMcpServers") or [] if isinstance(x, str)]
+    off = [x for x in off if x != name] if on else (off if name in off else off + [name])
+    proj["disabledMcpServers"] = off
+    tmp = CLAUDE_JSON + ".over9k-tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=2, ensure_ascii=False)
+    os.chmod(tmp, mode)
+    os.replace(tmp, CLAUDE_JSON)
+    time.sleep(1.5)
+    if (name in mcp_disabled(cwd)) == on:
+        return {"ok": False, "code": 1, "out": "", "err": "A running Claude Code wrote over it: use /mcp in the session to switch it."}
+    return {"ok": True, "code": 0, "out": f"{name}: {'on' if on else 'off'} in {key}", "err": ""}
 
 
 def system_dirs():
@@ -667,12 +752,60 @@ def trim(text):
     return (text or "").strip()[-2000:]
 
 
+SETTINGS = os.path.join(HOME, ".claude", "settings.json")
+
+
+def skill_key(sk):
+    # A skill's name in Claude Code's skillOverrides: a plugin's as "plugin:skill".
+    return f"{sk['from']}:{sk['name']}" if sk.get("source") == "plugin" and sk.get("from") else sk["name"]
+
+
+def skill_overrides():
+    data = read_json(SETTINGS)
+    o = data.get("skillOverrides") if isinstance(data, dict) else None
+    return o if isinstance(o, dict) else {}
+
+
+def set_skill(name, on):
+    # Turns a skill off ("off" under skillOverrides in ~/.claude/settings.json) or
+    # back on (the entry goes). Nothing else in the file changes.
+    try:
+        with open(SETTINGS, encoding="utf-8") as f:
+            data = json.load(f)
+    except FileNotFoundError:
+        data = {}
+    except (OSError, ValueError) as e:
+        return {"ok": False, "code": 1, "out": "", "err": f"Can't read {SETTINGS}: {e}"}
+    o = data.get("skillOverrides") if isinstance(data.get("skillOverrides"), dict) else {}
+    if on:
+        o.pop(name, None)
+    else:
+        o[name] = "off"
+    if o:
+        data["skillOverrides"] = o
+    else:
+        data.pop("skillOverrides", None)
+    os.makedirs(os.path.dirname(SETTINGS), exist_ok=True)
+    with open(SETTINGS + ".over9k-tmp", "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=2, ensure_ascii=False)
+        f.write("\n")
+    os.replace(SETTINGS + ".over9k-tmp", SETTINGS)
+    return {"ok": True, "code": 0, "out": f"{name}: {'on' if on else 'off'}", "err": ""}
+
+
 def cmd_do(argv):
     opts, rest = take_options(argv, ("cwd",), ("dry",))
     agent, args = (rest[0] if rest else ""), rest[1:]
 
     def refuse(why):
         return {"ok": False, "code": -1, "out": "", "err": why}
+
+    # MCP servers on and off in a folder: as /mcp, no CLI command for it.
+    if agent == "claude" and len(args) == 4 and args[:2] == ["mcp", "switch"] and args[2] in ("on", "off") and args[3]:
+        return set_mcp(opts.get("cwd"), args[3], args[2] == "on")
+    # Claude Code's skills on and off: a setting, no CLI command for it.
+    if agent == "claude" and len(args) == 3 and args[0] == "skill" and args[1] in ("on", "off") and args[2]:
+        return set_skill(args[2], args[1] == "on")
 
     if agent not in ("claude", "codex"):
         return refuse(f"Unknown agent {agent!r}: only claude or codex.")

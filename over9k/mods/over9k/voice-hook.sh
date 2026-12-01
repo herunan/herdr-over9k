@@ -5,7 +5,8 @@
 # Superwhisper if Options › Voice (~/.cache/over9k/voice-popup: on, else off)
 # was ticked when it started: its first hook event keeps that setting for the
 # session (~/.cache/over9k/voice/<session>), so a change is for new agents.
-# /superwhisper on|off in an agent changes it for that one. Outside Herdr,
+# /superwhisper on|off in an agent changes it for that one, and for agents
+# started after it (the last one picked is the default, as Options › Voice). Outside Herdr,
 # always. Superwhisper's own /superwhisper off (per project) still applies.
 real=/Applications/superwhisper.app/Contents/Resources/claude-hook
 [ -x "$real" ] || exit 0
@@ -25,7 +26,9 @@ if [ -n "${HC_TERMINAL_ID:-}" ]; then
       case "$arg" in
         on|off) echo "$arg" > "$keep" ;;
         "") if [ "$(cat "$keep")" = on ]; then echo off; else echo on; fi > "$keep.new" && mv "$keep.new" "$keep" ;;
-      esac ;;
+      esac
+      # The one picked last is new agents' default too (Options › Voice reads it back).
+      cp "$keep" "$HOME/.cache/over9k/voice-popup.new" && mv "$HOME/.cache/over9k/voice-popup.new" "$HOME/.cache/over9k/voice-popup" ;;
   esac
   [ "$(cat "$keep")" = on ] || exit 0
   # Per agent here: Superwhisper's own /superwhisper off marks the whole folder

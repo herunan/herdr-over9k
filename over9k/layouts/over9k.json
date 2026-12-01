@@ -101,7 +101,7 @@
                     "pane": {
                       "header": {
                         "content": {
-                          "mod": "pane"
+                          "mod": "over9k-pane"
                         },
                         "reveal": "always",
                         "height": 30,
