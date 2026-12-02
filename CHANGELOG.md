@@ -6,6 +6,15 @@ each one is a single line that reads on its own. Pictures, the README and
 tools/pictures don't need a release: installs don't use them, so they go out
 with the next real one.
 
+## 0.4.1
+
+- Chat view: any agent's session as a chat, a click from its CLI; pictures and files shown, model, effort and mode a click away, questions answered with a click, and the mic with Superwhisper
+- Chat view in long sessions: no jumping as you send, and replies show at once
+- Options: its pages grouped under Sidebar, Panels, Agents and Window
+- Extensions › Browse: a Marketplaces tab with Add marketplace, and what you already have, folded
+- Windows: to-do lists, background tasks, folder pickers and agents' details work there too
+- Fixes: the launcher key (Cmd+Shift+A) works again, updates show again for Over9k installed from ~/Code, and home can't be pinned as a project
+
 ## 0.4.0
 
 - Extensions: your agents' skills, plugins and MCP servers in the right panel; read skills, install plugins, sign in to servers
