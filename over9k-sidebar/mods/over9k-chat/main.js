@@ -54,6 +54,8 @@ async function locate(h, terminal, cwd) {
 // What the bottom of the screen says, for any harness: the live "working" line
 // and, when the agent asks something, the question and its choices.
 const RULE = /^[\s─━═—-]{12,}$/;
+// A question's choice for writing your own answer.
+const FREE = /^(?:type\s+(?:something|here|your\s+own)|other|something\s+else)\b/i;
 function readScreen(text) {
   const lines = (text ?? "").replace(/\s+$/, "").split("\n").map((l) => l.replace(/\s+$/, "").replace(/^\s*[│┃]\s?|\s?[│┃]\s*$/g, ""));
   // Working: Claude Code's "✻ Thinking… (2m 5s · ↓ 1.2k tokens · esc to interrupt)",
@@ -604,6 +606,22 @@ export default class Chat extends View {
     const typed = this.box.value().replace(/\s+$/, "");
     if ((!typed.trim() && !this.attach.length) || !this.terminal) return;
     // Attachments go as @mentions (Claude Code reads them, pictures included).
+    // Your own answer to a question: into its box, then Enter (not a message).
+    if (this.answer && this.agent()?.status === "blocked" && this.screen?.ask?.choices?.length) {
+      if (!typed.trim()) return;
+      this.box.set_value("");
+      this.keepDraft(cx);
+      this.answer = null;
+      cx.spawn(async (cx) => {
+        // --force: hc won't type into a waiting question otherwise.
+        const r = await hc(["send", "--force", this.terminal, typed]).catch(() => null);
+        this.failed = r?.code === 0 ? null : (r?.stderr || "Couldn't send").trim();
+        cx.notify();
+        cx.timer.after(400, (cx) => this.refresh(cx));
+      });
+      cx.notify();
+      return;
+    }
     const text = [typed, this.attach.map((a) => `@${a.path}`).join(" ")].filter(Boolean).join("\n\n");
     this.box.set_value("");
     this.attach = [];
@@ -618,6 +636,15 @@ export default class Chat extends View {
     cx.notify();
   }
 
+  // At the end, a row that grows or shrinks after it's drawn (its text laid out,
+  // a picture loaded, a step opened) keeps the end in sight: else the chat stays
+  // where it was until its next redraw, and jumps back then.
+  follow(cx) {
+    if (!this.atEnd || Date.now() - (this.wheelAt ?? 0) <= 150 || this.endIndex == null) return;
+    this.scroll.scroll_to_item(this.endIndex);
+    cx.notify();
+  }
+
   keys(list, cx) {
     cx.spawn(async (cx) => { await hc(["keys", this.terminal, ...list]).catch(() => null); cx.timer.after(300, (cx) => this.refresh(cx)); });
   }
@@ -627,7 +654,19 @@ export default class Chat extends View {
   }
 
   // Answering a question: a numbered choice is its number; else move to it and Enter.
+  // A choice to write your own answer ("Type something"): picked once (its number
+  // pressed again would be typed into it), then the reply box takes the answer.
+  // A click answers once: a double click would press the key again, into the
+  // next question or the answer.
   choose(c, i, ask, cx) {
+    if (FREE.test(c.label) || (this.answer && this.answer.line === c.line)) {
+      this.answer = { line: c.line, label: c.label };
+      this.box.focus();
+      cx.notify();
+      if (c.picked) return;
+    } else this.answer = null;
+    if (Date.now() - (this.choseAt ?? 0) < 1000) return;
+    this.choseAt = Date.now();
     if (c.key) return this.keys([c.key], cx);
     const from = ask.picked < 0 ? 0 : ask.picked;
     const step = i > from ? "down" : "up";
@@ -709,7 +748,9 @@ export default class Chat extends View {
     const s2 = fit(p, w, h);
     const on = this.hovered === id;
     const open = f?.path || `${appHome()}/${p.src}`;
-    return div().id(id).relative().flex_none().rounded(10).overflow_hidden().cursor_pointer()
+    // Its size whether it has loaded or not: a picture still loading would
+    // otherwise take no room, and the chat under it would jump.
+    return div().id(id).relative().flex_none().w(s2.w).h(s2.h).rounded(10).overflow_hidden().cursor_pointer()
       .on_hover((h, cx) => { if (h ? this.hovered !== id : this.hovered === id) { this.hovered = h ? id : null; cx.notify(); } })
       .on_click(() => this.openPath(open))
       .child(image(p.src).w(s2.w).h(s2.h))
@@ -898,7 +939,8 @@ export default class Chat extends View {
           .hover((x) => x.bg(t.hover))
           .on_click((_e, cx) => this.choose(c, i, a, cx))
           .when(Boolean(c.key), (el) => el.child(div().flex_none().text_color(t.dim).child(c.key)))
-          .child(div().flex_1().min_w(0).whitespace_normal().child(c.label))))))
+          .child(div().flex_1().min_w(0).whitespace_normal().child(c.label))
+          .when(FREE.test(c.label), (el) => el.child(div().flex_none().text_size(11.5).text_color(t.dim).child("Write it below")))))))
       // No choices found: the bottom of its screen, and the keys to answer with.
       .when(!a || !a.choices.length, (el) => el.child(this.screenBox(s.lines.slice(-16), t)))
       .child(h_flex().gap(6).children([["↑", "up"], ["↓", "down"], ["Enter", "enter"], ["Esc", "escape"]].map(([label, key]) =>
@@ -1110,20 +1152,27 @@ export default class Chat extends View {
 
     // The newest messages only (a long session is hundreds of them); more on asking.
     const from = Math.max(0, all.length - (this.showCount ?? 80));
-    const rows = all.slice(from).map((m, k) => { const i = from + k; return m.role === "user" ? this.user(m, i, t) : this.assistant(m, i, t, i === all.length - 1); });
-    const hidden = from + (this.earlier ?? 0);
+    // Each message is named by its place in the whole session, not in the newest
+    // 300 read: past 300, every new one would rename all the others, and each
+    // would be laid out anew (the chat jumping as you send).
+    const base = this.earlier ?? 0;
+    const rows = all.slice(from).map((m, k) => { const i = from + k; return m.role === "user" ? this.user(m, base + i, t) : this.assistant(m, base + i, t, i === all.length - 1); });
+    const keys = all.slice(from).map((_, k) => `msg-${base + from + k}`);
+    const hidden = from + base;
+    if (hidden) keys.unshift("show-earlier-row");
     if (hidden) rows.unshift(div().id("show-earlier").w_full().text_center().text_size(11.5).text_color(t.dim)
       .when(from > 0, (el) => el.cursor_pointer().hover((x) => x.text_color(t.foreground)).on_click((_e, cx) => { this.showCount = (this.showCount ?? 80) + 80; this.atEnd = false; cx.notify(); }))
       .child(from > 0 ? `Show earlier messages (${hidden})` : `${hidden} earlier messages not shown`));
     if (this.unsupported && this.screen) rows.push(v_flex().gap(6)
       .child(div().text_size(12).text_color(t.dim).child(`Over9k can't read ${a?.program?.name ?? "this agent"}'s conversation yet: its screen`))
       .child(this.screenBox(this.screen.lines, t)));
-    if (status === "blocked" && this.screen) rows.push(this.ask(this.screen, t));
+    if (this.unsupported && this.screen) keys.push("screen-row");
+    if (status === "blocked" && this.screen) { rows.push(this.ask(this.screen, t)); keys.push("ask-row"); }
     // The spinner, its tip right under it, close to what came before.
     const tight = working ? rows.length : -1;
     // Only while its spinner is on screen: after a /model or /effort the agent can
     // still report working with no turn running.
-    if (working && (this.screen?.live || !this.screen)) rows.push(v_flex().gap(2).child(this.working(t)).when(Boolean(this.screen?.tip), (el) => el.child(this.tipLine(t))));
+    if (working && (this.screen?.live || !this.screen)) { rows.push(v_flex().gap(2).child(this.working(t)).when(Boolean(this.screen?.tip), (el) => el.child(this.tipLine(t)))); keys.push("working-row"); }
     // Follow the end when you're there and something new came.
     // Following: while you're at the end, every draw keeps the end in sight (an
     // answer growing, a new message, the spinner); scrolling up lets go of it.
@@ -1150,6 +1199,9 @@ export default class Chat extends View {
     const cache = cacheAt ? left(cacheAt) : null;
     const cwd = panes().find((p) => p.terminal === this.terminal)?.cwd || meta.cwd;
     const asking = status === "blocked" && Boolean(this.screen?.ask?.choices?.length);
+    // Writing your own answer: only while that question is up.
+    if (!asking) this.answer = null;
+    const answering = asking && this.answer != null;
     const pick = (f) => (this.controls[f]?.options ? (cx) => { this.menu = this.menu === f ? null : f; cx.notify(); } : null);
 
     return v_flex().id("over9k-chat").size_full().min_h(0)
@@ -1167,6 +1219,7 @@ export default class Chat extends View {
         .when(Boolean(pane), (el) => el.child(this.button("terminal", "terminal", "CLI", t, () => leaveChat(pane))))))
       // The conversation, in a centred column.
       .child(v_flex().id("chat-scroll").flex_1().min_h(0).overflow_y_scrollbar().track_scroll(this.scroll)
+        .on_size_change((_s, cx) => this.follow(cx))
         .on_scroll_wheel((e, cx) => {
           // Up lets go at once (so a redraw can't pull you back); then, once it
           // settles, being back at the end follows again.
@@ -1174,7 +1227,7 @@ export default class Chat extends View {
           cx.timer.after(80, (cx) => { const o = this.scroll.offset().y, v = this.scroll.viewport_size().height, c = this.scroll.content_size().height; const end = o + v >= c - 24; if (end !== this.atEnd) { this.atEnd = end; cx.notify(); } });
         })
         .when(Boolean(this.note), (el) => el.child(div().w_full().pt(40).text_center().text_size(13).text_color(t.dim).child(this.note)))
-        .children(rows.map((r, i) => h_flex().id(`row-${i}`).w_full().justify_center().px(20).pt(i === tight ? 11 : i ? 16 : 20).when(i === rows.length - 1, (el) => el.pb(i === tight ? 8 : 20))
+        .children(rows.map((r, i) => h_flex().id(keys[i] ?? `row-${i}`).on_size_change((_s, cx) => this.follow(cx)).w_full().justify_center().px(20).pt(i === tight ? 11 : i ? 16 : 20).when(i === rows.length - 1, (el) => el.pb(i === tight ? 8 : 20))
           .child(div().w_full().max_w(760).child(r))))
         .child(div().id("chat-end").w_full().h(1)))
       // The reply box, with the session's details in and under it.
@@ -1196,9 +1249,10 @@ export default class Chat extends View {
                 .child(div().id(`att-x-${i}`).text_color(t.dim).cursor_pointer().hover((x) => x.text_color(t.foreground))
                   .on_click((_e, cx) => { this.attach.splice(i, 1); this.keepDraft(cx); cx.notify(); }).child(svg(ICON("x")).size(12)))))))
             // While the agent shows choices, they're answered above: typing would go into its menu.
-            .when(asking, (el) => el.child(div().py(4).text_size(13.5).text_color(t.dim).child("Answer the question above to go on")))
+            .when(asking && !answering, (el) => el.child(div().py(4).text_size(13.5).text_color(t.dim).child("Answer the question above to go on")))
+            .when(answering, (el) => el.child(div().text_size(11.5).text_color(t.dim).child("Your answer, Enter to send")))
             // The / and @ lists open above the box, in the window's top layer.
-            .when(!asking, (el) => el.child(Popup.new("pop-slash", div().w_full().on_key_down((e, cx) => this.slashKeys(e, cx))
+            .when(!asking || answering, (el) => el.child(Popup.new("pop-slash", div().w_full().on_key_down((e, cx) => this.slashKeys(e, cx))
               .child(Textarea.new(this.box).w_full().text_size(14).text_color(t.foreground)))
               .w_full().anchor("bottom_left")
               .when((this.slash != null || this.mention != null) && this.matches().length > 0, (p) => p.content(this.slashMenu(t)))))

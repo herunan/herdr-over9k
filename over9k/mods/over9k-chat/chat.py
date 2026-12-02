@@ -35,7 +35,7 @@
 # Adding a harness: write read_<name>(path) returning (messages, context, meta,
 # controls) in that shape, and put it in ADAPTERS under the name the view passes
 # (an agent's `app`). save_image() and file_card() are there for any of them.
-import base64, hashlib, json, os, re, shutil, sys
+import base64, hashlib, json, os, pickle, re, shutil, sys, time
 
 MEDIA = None  # (folder on disk, the same as image() wants it), from argv
 IMAGE_EXT = {"png", "jpg", "jpeg", "gif", "webp", "svg", "bmp"}
@@ -92,7 +92,9 @@ def save_image(data, ext):
         return None
     name = hashlib.sha1(data).hexdigest()[:20] + "." + ext
     disk = os.path.join(MEDIA[0], name)
-    if not os.path.exists(disk):
+    if os.path.exists(disk):
+        used(disk)
+    else:
         try:
             os.makedirs(MEDIA[0], exist_ok=True)
             with open(disk + ".tmp", "wb") as f:
@@ -102,6 +104,16 @@ def save_image(data, ext):
             return None
     w, h = dims(data, ext)
     return {"src": MEDIA[1] + name, "w": w, "h": h}
+
+
+def used(disk):
+    """A picture a chat shows: marked so (at most once a day), so prune() leaves
+    it. Pictures deleted and written back make the chat reload them, and jump."""
+    try:
+        if os.path.getmtime(disk) < time.time() - 86400:
+            os.utime(disk)
+    except OSError:
+        pass
 
 
 def image_block(b):
@@ -447,9 +459,11 @@ def cc_local(out, meta):
         meta["ultracode"] = m.group(1) == "n"
 
 
-def read_claude_code(path):
-    msgs, cur, tools, context = [], None, {}, 0
-    meta = {}
+def read_claude_code(path, resume=None):
+    """The conversation, read on from where `resume` (this function's last state)
+    stopped: a long session's transcript is hundreds of MB, read once."""
+    st = resume or {"msgs": [], "cur": None, "tools": {}, "context": 0, "meta": {}, "offset": 0}
+    msgs, cur, tools, context, meta, offset = st["msgs"], st["cur"], st["tools"], st["context"], st["meta"], st["offset"]
 
     def said(at, text, images=()):
         nonlocal cur
@@ -493,10 +507,15 @@ def read_claude_code(path):
         msgs.append({"role": "user", "at": at, "text": text, "images": list(images), "files": files})
         cur = None
 
-    with open(path, encoding="utf-8", errors="replace") as f:
-        for line in f:
+    with open(path, "rb") as f:
+        f.seek(offset)
+        for raw in f:
+            # A line still being written: read next time, whole.
+            if not raw.endswith(b"\n"):
+                break
+            offset += len(raw)
             try:
-                e = json.loads(line)
+                e = json.loads(raw.decode("utf-8", "replace"))
             except ValueError:
                 continue
             if e.get("isSidechain"):
@@ -547,7 +566,7 @@ def read_claude_code(path):
                         t["result"] = cut(cc_result(b.get("content")).strip())
                         t["error"] = bool(b.get("is_error"))
                         t["pending"] = False
-                        pics = [image_block(x) for x in (b.get("content") or []) if isinstance(b.get("content"), list) and isinstance(x, dict) and x.get("type") == "image"]
+                        pics = [image_block(x) for x in b["content"] if isinstance(x, dict) and x.get("type") == "image"] if isinstance(b.get("content"), list) else []
                         if any(pics):
                             t["images"] = [p for p in pics if p]
                         if t.get("link") is not None and not t["link"].get("url"):
@@ -600,7 +619,8 @@ def read_claude_code(path):
                     tools[b.get("id")] = tool
                     cur["blocks"].append(tool)
     meta["context"] = context
-    return msgs, context, meta, cc_controls(meta.get("model_id"))
+    st.update(cur=cur, context=context, offset=offset)
+    return msgs, context, meta, cc_controls(meta.get("model_id")), st
 
 
 # ---- Commands, for the reply box's / list ----------------------------------------
@@ -742,19 +762,68 @@ def main():
     if last == f"{path}\t{size}":
         print('{"same": true}')
         return
-    msgs, context, meta, controls = read(path)
+    msgs, context, meta, controls = read_cached(read, path, size)
     earlier = max(0, len(msgs) - limit)
+    shown = msgs[earlier:]
     json.dump({"harness": harness, "path": path, "size": size, "context": context, "earlier": earlier,
-               "meta": meta, "controls": controls, "messages": msgs[earlier:]}, sys.stdout, ensure_ascii=False)
+               "meta": meta, "controls": controls, "messages": shown}, sys.stdout, ensure_ascii=False)
+    sys.stdout.flush()
+    # The pictures shown, marked in use (a read from where the last stopped
+    # doesn't meet the earlier ones).
+    if MEDIA:
+        for src in re.findall(r'"src": "' + re.escape(MEDIA[1]) + r'([^"/]+)"', json.dumps(shown)):
+            used(os.path.join(MEDIA[0], src))
     prune()
 
 
-def prune(keep=400):
-    """The media folder keeps its newest pictures."""
+def read_cached(read, path, size):
+    """read(path), from where the last read of this transcript stopped: its state
+    is kept in ~/.cache/over9k/chat/. Read from the start when the transcript was
+    rewritten (its start differs, or it's shorter), or this script changed."""
+    folder = os.path.expanduser("~/.cache/over9k/chat")
+    keep = os.path.join(folder, hashlib.sha1(path.encode()).hexdigest()[:20] + ".pickle")
+    me = os.stat(os.path.abspath(__file__))
+    try:
+        with open(path, "rb") as f:
+            head = hashlib.sha1(f.read(4096)).hexdigest()
+    except OSError:
+        head = None
+    stamp = {"path": path, "head": head, "script": (me.st_mtime_ns, me.st_size), "media": MEDIA}
+    resume = None
+    try:
+        with open(keep, "rb") as f:
+            saved = pickle.load(f)
+        if saved.get("stamp") == stamp and saved["state"]["offset"] <= size:
+            resume = saved["state"]
+    except Exception:
+        resume = None
+    msgs, context, meta, controls, state = read(path, resume)
+    if resume is None or state["offset"] != resume.get("offset_saved"):
+        try:
+            os.makedirs(folder, exist_ok=True)
+            state["offset_saved"] = state["offset"]
+            with open(keep + ".tmp", "wb") as f:
+                pickle.dump({"stamp": stamp, "state": state}, f, protocol=pickle.HIGHEST_PROTOCOL)
+            os.replace(keep + ".tmp", keep)
+            # Transcripts not read in a week: their state goes.
+            for old in os.listdir(folder):
+                q = os.path.join(folder, old)
+                if old.endswith(".pickle") and os.path.getmtime(q) < time.time() - 7 * 86400:
+                    os.remove(q)
+        except OSError:
+            pass
+    return msgs, context, meta, controls
+
+
+def prune(days=3):
+    """The media folder keeps the pictures a chat has shown in the last few days
+    (each read marks the ones it uses), however many: a count would delete the
+    pictures of a session with more than it, and the chat would reload them."""
     if not MEDIA or not os.path.isdir(MEDIA[0]):
         return
-    files = sorted((os.path.join(MEDIA[0], f) for f in os.listdir(MEDIA[0]) if f.rsplit(".", 1)[-1].lower() in IMAGE_EXT), key=os.path.getmtime)
-    for f in files[:-keep]:
+    old = time.time() - days * 86400
+    files = (os.path.join(MEDIA[0], f) for f in os.listdir(MEDIA[0]) if f.rsplit(".", 1)[-1].lower() in IMAGE_EXT)
+    for f in [f for f in files if os.path.getmtime(f) < old]:
         try:
             os.remove(f)
         except OSError:
