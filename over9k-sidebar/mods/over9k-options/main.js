@@ -354,8 +354,8 @@ export default class SidebarOptions extends View {
       .child(group("Timeline", "In the right panel, with its button in the top bar.", true))
       .child(check(["timeline", "Timeline", "Your prompts in the agent you're in: what it did, how long it worked, the tokens it wrote"]));
     if (this.page === "agentPrs") return page
-      .child(group("Agent PRs", "In the right panel, with its button in the top bar.", true))
-      .child(check(["agentPrs", "Agent PRs", "The pull requests the agent you're in opened: checks, review, and whether each can merge"]))
+      .child(group("Agent PRs", "In the right panel, under Changes.", true))
+      .child(check(["agentPrs", "Agent PRs", "The pull requests the agent you're in opened: checks, review, and a Merge button on each that can merge clean"]))
       .child(div().pt(10).text_size(11.5).text_color(t.dim).child("Needs gh, signed in. Claude Code agents only."));
     if (this.page === "extensions") return page
       .child(group("Extensions", "In the right panel, with its button in the top bar.", true))

@@ -146,9 +146,9 @@ export default class Tabs extends View {
     if (!todosOn && panel && !panel.hidden && body?.active === "todos") run("layout.hide", { id: "panel" });
     const timelineOn = (shared("sidebar.options") ?? {}).timeline !== false;
     if (!timelineOn && panel && !panel.hidden && body?.active === "prompts") run("layout.hide", { id: "panel" });
-    // Options › Agent PRs off: likewise for the Agent PRs panel.
-    const agentPrsOn = (shared("sidebar.options") ?? {}).agentPrs !== false;
-    if (!agentPrsOn && panel && !panel.hidden && body?.active === "agent-prs") run("layout.hide", { id: "panel" });
+    // Agent PRs sits under Changes, in the same panel: Options › Agent PRs shows or hides it there.
+    const agentPrsOn = (shared("sidebar.options") ?? {}).agentPrs !== false, prsNode = find(body, "agent-prs");
+    if (prsNode && Boolean(prsNode.hidden) === agentPrsOn) run(agentPrsOn ? "layout.show" : "layout.hide", { id: "agent-prs" });
     // Options › Extensions off: likewise for the Extensions panel.
     const extensionsOn = (shared("sidebar.options") ?? {}).extensions !== false;
     if (!extensionsOn && panel && !panel.hidden && body?.active === "extensions") run("layout.hide", { id: "panel" });
@@ -212,8 +212,6 @@ export default class Tabs extends View {
       .when(todosOn, el => el.child(panelButton("todos", "To-do", "mods/workspace-chrome/circle-check.svg")))
       // Your prompts in the agent you're in, as a timeline (over9k-prompts).
       .when(timelineOn, el => el.child(panelButton("prompts", "Timeline", "mods/over9k-prompts/timeline.svg")))
-      // The PRs the agent you're in opened, and where each stands (over9k-prs).
-      .when(agentPrsOn && Boolean(find(body, "agent-prs")), el => el.child(panelButton("agent-prs", "Agent PRs", "mods/over9k/pull-request.svg")))
       // An agent's skills, plugins and MCP servers (over9k-extensions).
       .when(extensionsOn && Boolean(find(body, "extensions")), el => el.child(panelButton("extensions", "Extensions", "mods/over9k-extensions/extensions.svg")))
       // What you're building, live: a web page or a simulator (over9k-preview).

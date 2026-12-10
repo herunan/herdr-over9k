@@ -1,4 +1,4 @@
-// The top bar's panel buttons (Files, Changes, To-do, Timeline, Agent PRs, Extensions,
+// The top bar's panel buttons (Files, Changes (with Agent PRs under it), To-do, Timeline, Extensions,
 // Preview), for where they go when Options › Look › Tabs in the top bar is off
 // and that bar is gone: the top right of the lead pane's header (over9k-pane). As over9k-tabs draws
 // them: an icon; on hover its name shows at once in a small label just below
@@ -48,7 +48,6 @@ export function panelButtons(t, view, { windowButtons = false, bg = t.background
   if (enabled.includes("changes")) list.push(side("changes", "Changes", "mods/changes/changes.svg"));
   if (o.todos !== false) list.push(side("todos", "To-do", "mods/workspace-chrome/circle-check.svg"));
   if (o.timeline !== false) list.push(side("prompts", "Timeline", "mods/over9k-prompts/timeline.svg"));
-  if (o.agentPrs !== false && find(body, "agent-prs")) list.push(side("agent-prs", "Agent PRs", "mods/over9k/pull-request.svg"));
   if (o.extensions !== false && find(body, "extensions")) list.push(side("extensions", "Extensions", "mods/over9k-extensions/extensions.svg"));
   if (o.preview !== false && find(body, "preview")) list.push(btn("preview", "Preview", "mods/over9k-preview/icons/preview.svg", previewSide || previewFull, () => {
     if (previewFull) run("layout.select", { stack: "work-main", child: "main" });

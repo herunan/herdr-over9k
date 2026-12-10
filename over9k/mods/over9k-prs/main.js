@@ -1,9 +1,11 @@
-// Agent PRs: the pull requests the agent you're in opened, the right panel's
-// "Agent PRs" (a child of the panel-body stack, id "agent-prs"; the tab bar has
-// its button, over9k-options turns both off). Each with where it stands now:
+// Agent PRs: the pull requests the agent you're in opened, under Changes in the
+// right panel (block "agent-prs" in the panel-body stack's "changes" column, so
+// Changes' button shows both; over9k-options hides it). Each with where it stands now:
 // open, draft, merged or closed; its checks (failing, running, passing); its
 // review; and whether it can merge (conflicts, behind, blocked, ready). Click
-// one to open it on GitHub.
+// one to open it on GitHub. One that can merge clean (no conflicts, checks and
+// reviews satisfied) has a Merge button: one click merges it with the repo's own
+// method (squash if allowed), and only if nothing was pushed since it was read.
 // Claude Code agents only: prs.py finds the terminal's session from Claude
 // Code's own session files (~/.claude or any ~/.claude-*), reads its transcript
 // and its subagents' for the PR links a create call returned (gh pr create, or
@@ -33,6 +35,7 @@ export default class AgentPrs extends View {
     this.target = null; // the agent's terminal
     this.data = {}; // terminal -> { prs, note }
     this.busy = new Set();
+    this.merging = {}; // "repo#n" -> "merging" | an error from gh
     if (checking()) return;
     cx.timer.every(POLL, (cx) => { if (window()?.visible !== false && this.target) this.load(this.target, cx); });
   }
@@ -69,6 +72,34 @@ export default class AgentPrs extends View {
     });
   }
 
+  merge(p, cx) {
+    const key = `${p.repo}#${p.number}`;
+    if (this.merging[key] === "merging") return;
+    this.merging[key] = "merging";
+    cx.notify();
+    cx.spawn(async (cx) => {
+      try {
+        const r = JSON.parse((await python(["-I", READER(), "merge", p.repo, String(p.number), p.head], { timeout: 90000 })).stdout);
+        if (r.ok) delete this.merging[key];
+        else this.merging[key] = r.error || "Couldn't merge";
+      } catch (e) {
+        this.merging[key] = `Couldn't merge: ${e}`;
+      }
+      cx.notify();
+      if (this.target) this.load(this.target, cx);
+    });
+  }
+
+  mergeButton(p, t) {
+    const busy = this.merging[`${p.repo}#${p.number}`] === "merging";
+    return div().id(`merge-${p.repo}-${p.number}`).px(7).rounded(4).bg(busy ? t.hover : t.ansi2).text_color(busy ? t.muted : t.chrome)
+      .text_size(10.5).font_semibold().cursor_pointer()
+      .hover((s) => s.opacity(0.85))
+      .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+      .on_click((_e, cx) => { cx.stop_propagation(); this.merge(p, cx); })
+      .child(busy ? "Merging…" : "Merge");
+  }
+
   chip(text, color) {
     return div().px(5).rounded(4).border_1().border_color(color + "66").text_color(color).text_size(10.5).child(text);
   }
@@ -87,6 +118,10 @@ export default class AgentPrs extends View {
       // A draft can't merge yet: its merge state would only mislead.
       open && !p.draft && merge ? this.chip(merge[1], merge[0]) : null,
     ].filter(Boolean);
+    // Merges clean: open, not a draft, GitHub says CLEAN (or HAS_HOOKS), and we know its head.
+    const canMerge = !p.error && open && !p.draft && (p.merge === "CLEAN" || p.merge === "HAS_HOOKS") && Boolean(p.head);
+    const failed = this.merging[`${p.repo}#${p.number}`];
+    if (canMerge || failed === "merging") chips.push(this.mergeButton(p, t));
     return v_flex().id(`pr-${p.repo}-${p.number}`).gap(4).px(8).py(7).rounded(8).cursor_pointer()
       .hover((s) => s.bg(t.hover))
       .on_click((_e, cx) => cx.open_url(p.url))
@@ -95,6 +130,7 @@ export default class AgentPrs extends View {
         .child(div().flex_none().text_size(12).text_color(t.dim).child(`#${p.number}`))
         .child(div().min_w(0).truncate().text_size(12.5).text_color(open ? t.foreground : t.muted).child(p.title ?? p.error ?? "")))
       .child(h_flex().pl(13).gap(4).flex_wrap().items_center().children(chips))
+      .when(Boolean(failed) && failed !== "merging", (el) => el.child(div().pl(13).text_size(11).text_color(t.blocked).child(failed)))
       .child(div().pl(13).truncate().text_size(11).text_color(t.dim)
         .child([p.repo.split("/")[1], p.openedAt && `opened ${ago(p.openedAt)}`, p.updatedAt && `updated ${ago(p.updatedAt)}`].filter(Boolean).join(" · ")));
   }

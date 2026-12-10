@@ -152,10 +152,31 @@
                     },
                     {
                       "id": "changes",
-                      "type": "block",
-                      "content": {
-                        "mod": "changes"
-                      }
+                      "type": "column",
+                      "children": [
+                        {
+                          "id": "changes-list",
+                          "type": "block",
+                          "content": {
+                            "mod": "changes"
+                          },
+                          "size": {
+                            "weight": 3
+                          },
+                          "min": 120
+                        },
+                        {
+                          "id": "agent-prs",
+                          "type": "block",
+                          "content": {
+                            "mod": "over9k-prs"
+                          },
+                          "size": {
+                            "weight": 2
+                          },
+                          "min": 90
+                        }
+                      ]
                     },
                     {
                       "id": "todos",
@@ -169,13 +190,6 @@
                       "type": "block",
                       "content": {
                         "mod": "over9k-prompts"
-                      }
-                    },
-                    {
-                      "id": "agent-prs",
-                      "type": "block",
-                      "content": {
-                        "mod": "over9k-prs"
                       }
                     },
                     {

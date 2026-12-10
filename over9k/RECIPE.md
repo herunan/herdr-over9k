@@ -86,15 +86,16 @@ Left to right. All colours are theme names (`canvas`, `chrome`, `background`,
   - **Tabs**, 42px (`over9k-tabs`, a copy of Herdr's own tab bar): the space's
     tabs as pills, each with its program's icon, status and a close ×, then a +.
     On the right are Herdr's Files and Changes buttons, plus the ones Over9k adds,
-    To-do, Timeline, Agent PRs, Extensions and Preview. Each is a 14px icon and label, the open one on
+    To-do, Timeline, Extensions and Preview. Each is a 14px icon and label, the open one on
     `selected`. Drags the window.
   - **Body**, 8px padding and gap:
     - **The active tab's panes:** cards with a 10px radius, a 1px `border` (or
       1px `accent` for the focused one) and Herdr's `pane` header, 30px, always
       shown.
     - **The side panel**, 368px (280 to 900), hidden until a panel button opens
-      it. It's a stack of Files, Changes, To-do (`over9k-todos`), Timeline
-      (`over9k-prompts`), Agent PRs (`over9k-prs`), Extensions (`over9k-extensions`) and Preview
+      it. It's a stack of Files, Changes (a column: Herdr's `changes`, weight 3,
+      over Agent PRs, `over9k-prs`, weight 2), To-do (`over9k-todos`), Timeline
+      (`over9k-prompts`), Extensions (`over9k-extensions`) and Preview
       (`over9k-preview`, props `{view: "side"}`).
     - **The panes' place is a stack too** (`work-main`): the tab's panes
       (`main`) or the Preview in full (`preview-full`, `over9k-preview` with
@@ -157,7 +158,7 @@ Left to right. All colours are theme names (`canvas`, `chrome`, `background`,
   16:02 · 4m · ↓ 9.1k tokens · 3 files · 6 commands", then the reply's first
   sentence in `muted`.
 
-**Agent PRs panel:**
+**Agent PRs panel** (under Changes, in its column; Options › Agent PRs hides it):
 - A 42px header: "Agent PRs", an "N open" badge, then the agent's name and a
   refresh button.
 - One card per pull request the agent opened, open ones first: a dot in its
@@ -165,10 +166,17 @@ Left to right. All colours are theme names (`canvas`, `chrome`, `background`,
   Closed; "✗ 2 failing", "● 3 running" or "✓ 12"; Approved, Changes requested or
   Needs review; Conflicts, Behind, Blocked or Ready to merge), then "repo ·
   opened 2d ago · updated 1h ago" in `dim`. A click opens it on GitHub.
+- An open, non-draft one GitHub calls CLEAN (or HAS_HOOKS) gets a green **Merge**
+  button after its chips: one click runs `prs.py merge`, which merges with the
+  repo's method (squash if allowed, else merge, else rebase) and
+  `--match-head-commit` the head it last read; "Merging…" meanwhile, gh's error
+  in `blocked` under the card if it fails, then the list refreshes.
 - `prs.py` finds them: the terminal's Claude Code session (its process, then
   `sessions/<pid>.json` under ~/.claude or ~/.claude-*), the PR links its
-  create calls returned (in its transcript and its subagents'), then `gh pr
-  view` for each. Refreshed when you change agent and every minute.
+  create calls returned (`gh pr create`, `make pr`, a `pr.ts`-style script, a
+  create-PR API or MCP call; in its transcript and its subagents'; for one run
+  in the background, its task's output file and the calls that read it), then
+  `gh pr view` for each. Refreshed when you change agent and every minute.
 
 **Extensions panel:**
 - A 42px header: "Extensions", a small **Claude Code | Codex** switch when both
