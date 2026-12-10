@@ -16,7 +16,7 @@ import { props, closeOverlay, openOverlay, theme, setShared, appHome, machines, 
 // Folders in one form on Windows (paths.js; over9k's, copied).
 import { shared, home, pickFolder, exec, fix } from "./paths.js";
 
-export const DEFAULTS = { keepUpToDate: false, handoffRule: false, todos: true, todoLog: true, todoSync: false, timeline: true, extensions: true, preview: true, claudeStatus: false, agyStatus: false, todoFile: false, layout: "expanded", model: true, effort: true, context: true, since: true, cache: true, github: true, dirty: true, sync: true, prs: true, stars: true, issues: true,
+export const DEFAULTS = { keepUpToDate: false, handoffRule: false, todos: true, todoLog: true, todoSync: false, timeline: true, agentPrs: true, extensions: true, preview: true, claudeStatus: false, agyStatus: false, todoFile: false, layout: "expanded", model: true, effort: true, context: true, since: true, cache: true, github: true, dirty: true, sync: true, prs: true, stars: true, issues: true,
   subModel: true, subEffort: true, subContext: true, subTime: true,
   usage: true, usageClaude: true, usageCodex: true, usageGemini: true, checkUpdates: true, logo: null, askIdle: false, translucent: false, tabs: true, chat: true,
   voice: false };
@@ -50,7 +50,7 @@ const SUB_ITEMS = [
 // Options' pages, under the navigator's headings: [id, title, heading].
 const PAGES = [
   ["folders", "Folders", "Sidebar"], ["spaces", "Space rows", "Sidebar"], ["agents", "Agent rows", "Sidebar"], ["subs", "Subagent rows", "Sidebar"], ["usage", "Usage", "Sidebar"],
-  ["todos", "To-do", "Panels"], ["timeline", "Timeline", "Panels"], ["extensions", "Extensions", "Panels"], ["preview", "Preview", "Panels"],
+  ["todos", "To-do", "Panels"], ["timeline", "Timeline", "Panels"], ["agentPrs", "Agent PRs", "Panels"], ["extensions", "Extensions", "Panels"], ["preview", "Preview", "Panels"],
   ["claude", "Session footers", "Agents"],
   ["look", "Look", "Window"], ["tabs", "Tabs", "Window"], ["logo", "Logo", "Window"],
 ];
@@ -353,6 +353,10 @@ export default class SidebarOptions extends View {
     if (this.page === "timeline") return page
       .child(group("Timeline", "In the right panel, with its button in the top bar.", true))
       .child(check(["timeline", "Timeline", "Your prompts in the agent you're in: what it did, how long it worked, the tokens it wrote"]));
+    if (this.page === "agentPrs") return page
+      .child(group("Agent PRs", "In the right panel, with its button in the top bar.", true))
+      .child(check(["agentPrs", "Agent PRs", "The pull requests the agent you're in opened: checks, review, and whether each can merge"]))
+      .child(div().pt(10).text_size(11.5).text_color(t.dim).child("Needs gh, signed in. Claude Code agents only."));
     if (this.page === "extensions") return page
       .child(group("Extensions", "In the right panel, with its button in the top bar.", true))
       .child(check(["extensions", "Extensions", "Your agents' skills, plugins and MCP servers: read, install, switch on and off, sign in"]));

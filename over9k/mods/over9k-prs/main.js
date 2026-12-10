@@ -1,0 +1,130 @@
+// Agent PRs: the pull requests the agent you're in opened, the right panel's
+// "Agent PRs" (a child of the panel-body stack, id "agent-prs"; the tab bar has
+// its button, over9k-options turns both off). Each with where it stands now:
+// open, draft, merged or closed; its checks (failing, running, passing); its
+// review; and whether it can merge (conflicts, behind, blocked, ready). Click
+// one to open it on GitHub.
+// Claude Code agents only: prs.py finds the terminal's session from Claude
+// Code's own session files (~/.claude or any ~/.claude-*), reads its transcript
+// and its subagents' for the PR links a create call returned (gh pr create, or
+// a create-PR API or MCP call), so it finds PRs in any repo, even from a folder
+// that isn't one, then asks gh about each. Followed: the agent you're in, else
+// the last one you were in. Refreshed when you change agent and every minute.
+
+import { View, div } from "gpui-kit";
+import { v_flex, h_flex } from "gpui-base";
+import { agents, focused, exec, theme, appHome, window, checking } from "herdr";
+
+// Python 3 runs as "python3", else "python" (as on Windows): found once.
+let PY = null;
+const python = (args, opts) => (PY ??= exec("python3", ["-c", "1"]).then((r) => (r?.code === 0 ? "python3" : "python"), () => "python"))
+  .then((p) => exec(p, args, opts));
+
+const READER = () => `${appHome()}/mods/over9k-prs/prs.py`;
+const POLL = 60000;
+const ago = (iso) => {
+  if (!iso) return "";
+  const s = Math.max(0, (Date.now() - Date.parse(iso)) / 1000);
+  return s < 90 ? "just now" : s < 5400 ? `${Math.round(s / 60)}m ago` : s < 129600 ? `${Math.round(s / 3600)}h ago` : `${Math.round(s / 86400)}d ago`;
+};
+
+export default class AgentPrs extends View {
+  init(_props, cx) {
+    this.target = null; // the agent's terminal
+    this.data = {}; // terminal -> { prs, note }
+    this.busy = new Set();
+    if (checking()) return;
+    cx.timer.every(POLL, (cx) => { if (window()?.visible !== false && this.target) this.load(this.target, cx); });
+  }
+
+  // The agent you're in: the focused terminal if it's one; else the agent in the
+  // focused pane or tab (a Chat view is a pane of its own, beside its agent's
+  // terminal); else the one shown already.
+  pick() {
+    const f = focused(), all = agents();
+    if (!f) return this.target;
+    const is = (x) => x && all.some((a) => a.address === x);
+    if (is(f.shown)) return f.shown;
+    if (is(f.terminal)) return f.terminal;
+    const inPane = all.find((a) => a.pane === f.pane);
+    if (inPane) return inPane.address;
+    const inTab = all.filter((a) => a.tab === f.tab);
+    if (inTab.some((a) => a.address === this.target)) return this.target;
+    return inTab[0]?.address ?? this.target;
+  }
+
+  load(terminal, cx) {
+    if (this.busy.has(terminal)) return;
+    this.busy.add(terminal);
+    cx.spawn(async (cx) => {
+      try {
+        const r = await python(["-I", READER(), terminal], { timeout: 60000 });
+        const d = JSON.parse(r.stdout);
+        this.data[terminal] = { prs: d.prs ?? [], note: d.note === "Not a Claude Code session" ? "Agent PRs shows Claude Code agents" : d.note };
+      } catch (e) {
+        this.data[terminal] = { prs: this.data[terminal]?.prs ?? [], note: `Couldn't read its PRs: ${e}` };
+      }
+      this.busy.delete(terminal);
+      cx.notify();
+    });
+  }
+
+  chip(text, color) {
+    return div().px(5).rounded(4).border_1().border_color(color + "66").text_color(color).text_size(10.5).child(text);
+  }
+
+  row(p, t) {
+    const [color, label] = p.state === "MERGED" ? [t.ansi5, "Merged"] : p.state === "CLOSED" ? [t.dim, "Closed"] : p.draft ? [t.muted, "Draft"] : [t.ansi2, "Open"];
+    const c = p.checks ?? { pass: 0, fail: 0, pending: 0 }, open = p.state === "OPEN";
+    const review = { APPROVED: [t.ansi2, "Approved"], CHANGES_REQUESTED: [t.blocked, "Changes requested"], REVIEW_REQUIRED: [t.muted, "Needs review"] }[p.review];
+    const merge = { DIRTY: [t.blocked, "Conflicts"], BEHIND: [t.ansi3, "Behind"], BLOCKED: [t.muted, "Blocked"], UNSTABLE: [t.ansi3, "Unstable"], CLEAN: [t.ansi2, "Ready to merge"], HAS_HOOKS: [t.ansi2, "Ready to merge"] }[p.merge];
+    const chips = p.error ? [this.chip("Couldn't read", t.blocked)] : [
+      this.chip(label, color),
+      c.fail ? this.chip(`✗ ${c.fail} failing`, t.blocked) : null,
+      c.pending ? this.chip(`● ${c.pending} running`, t.working) : null,
+      !c.fail && !c.pending && c.pass ? this.chip(`✓ ${c.pass}`, t.ansi2) : null,
+      open && review ? this.chip(review[1], review[0]) : null,
+      // A draft can't merge yet: its merge state would only mislead.
+      open && !p.draft && merge ? this.chip(merge[1], merge[0]) : null,
+    ].filter(Boolean);
+    return v_flex().id(`pr-${p.repo}-${p.number}`).gap(4).px(8).py(7).rounded(8).cursor_pointer()
+      .hover((s) => s.bg(t.hover))
+      .on_click((_e, cx) => cx.open_url(p.url))
+      .child(h_flex().gap(6).items_center().min_w(0)
+        .child(div().flex_none().size(7).rounded(4).bg(color))
+        .child(div().flex_none().text_size(12).text_color(t.dim).child(`#${p.number}`))
+        .child(div().min_w(0).truncate().text_size(12.5).text_color(open ? t.foreground : t.muted).child(p.title ?? p.error ?? "")))
+      .child(h_flex().pl(13).gap(4).flex_wrap().items_center().children(chips))
+      .child(div().pl(13).truncate().text_size(11).text_color(t.dim)
+        .child([p.repo.split("/")[1], p.openedAt && `opened ${ago(p.openedAt)}`, p.updatedAt && `updated ${ago(p.updatedAt)}`].filter(Boolean).join(" · ")));
+  }
+
+  render(cx) {
+    const t = theme();
+    const target = this.pick();
+    if (target !== this.target) {
+      this.target = target;
+      if (target && !checking()) this.load(target, cx);
+    }
+    const a = target && agents().find((x) => x.address === target);
+    const d = target ? this.data[target] : null, list = d?.prs ?? [];
+    const name = a ? a.pane_name || (a.tab_name && !/^\d+$/.test(a.tab_name) ? a.tab_name : null) || a.space_name || a.title : "";
+    const open = list.filter((p) => p.state === "OPEN").length;
+    const note = !target ? "Go to an agent to see the pull requests it opened"
+      : !d ? "Reading its session…"
+      : !list.length ? d.note ?? "It hasn't opened a pull request yet" : null;
+    return v_flex().size_full().bg(t.chrome).text_color(t.foreground)
+      .child(h_flex().h(42).flex_none().px(14).gap(8).items_center().border_b(1).border_color(t.border)
+        .child(div().flex_none().font_semibold().child("Agent PRs"))
+        .when(open > 0, (el) => el.child(div().flex_none().px(5).py(1).rounded(4).border_1().border_color(t.border).text_size(10).text_color(t.muted)
+          .child(`${open} open`)))
+        .child(div().flex_1().min_w(0).truncate().text_right().text_size(12).text_color(t.dim).child(name))
+        .when(Boolean(target), (el) => el.child(div().id("prs-refresh").flex_none().px(4).rounded(4).cursor_pointer().text_size(12).text_color(t.dim)
+          .hover((s) => s.bg(t.hover).text_color(t.foreground))
+          .on_click((_e, cx) => this.load(target, cx))
+          .child(this.busy.has(target) ? div().frames(["◐", "◓", "◑", "◒"], 120) : "↻"))))
+      .when(Boolean(note), (el) => el.child(div().px(14).py(10).text_size(12).text_color(t.dim).child(note)))
+      .child(v_flex().id("prs-scroll").flex_1().min_h(0).overflow_y_scrollbar().px(8).pt(6).pb(8).gap(2)
+        .children(list.map((p) => this.row(p, t))));
+  }
+}
