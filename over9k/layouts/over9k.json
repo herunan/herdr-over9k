@@ -172,6 +172,13 @@
                       }
                     },
                     {
+                      "id": "agent-prs",
+                      "type": "block",
+                      "content": {
+                        "mod": "over9k-prs"
+                      }
+                    },
+                    {
                       "id": "extensions",
                       "type": "block",
                       "content": {
