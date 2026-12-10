@@ -3,16 +3,21 @@
 #   prs.py <terminal>   e.g. t11
 #   prs.py merge <owner/repo> <number> <head sha>   merges it, if its head is still that commit
 # The terminal's process (hc get) -> its Claude Code session (<config>/sessions/<pid>.json,
-# in ~/.claude or any ~/.claude-*) -> its transcript and its subagents' -> every PR URL
-# returned by a call that created one (gh pr create, make pr, a pr.ts-style script, a create-PR
-# API/MCP call; run in the background too: its output file) -> gh pr view.
+# in ~/.claude or any ~/.claude-*) -> its transcript and its subagents' -> the PRs it opened
+# -> gh pr view.
+# "Opened" doesn't depend on how: gh pr create, make pr, a script, a skill, an MCP call, a
+# subagent, in the background. A PR counts if its link came back in this session's tool output
+# (or a background task's output file) within BORN of GitHub creating it: the session saw it
+# born. A PR only mentioned later (one it reviews, reads or links) doesn't. A known create
+# call (gh pr create, a create-PR API/MCP call) counts whenever its link came back.
 # Prints one JSON object. Python 3, standard library; needs hc and gh.
-import concurrent.futures, glob, json, os, re, shutil, subprocess, sys
+import concurrent.futures, datetime, glob, json, os, re, shutil, subprocess, sys
 
 HOME = os.path.expanduser("~")
 URL = re.compile(r"https://github\.com/([\w.-]+/[\w.-]+)/pull/(\d+)")
-CREATE = re.compile(r"gh pr create|\bmake\s+(?:\S+\s+)*?pr\b|[\w/.-]*\bpr\.(?:ts|js|mjs|py|sh)\b|create_pull_request|createPullRequest|repos/[^\s\"']+/pulls\b[^\n]*(-X|--method)\s*POST|(-X|--method)\s*POST[^\n]*repos/[^\s\"']+/pulls\b")
+CREATE = re.compile(r"gh pr create|create_pull_request|createPullRequest|repos/[^\s\"']+/pulls\b[^\n]*(-X|--method)\s*POST|(-X|--method)\s*POST[^\n]*repos/[^\s\"']+/pulls\b")
 PATH = os.pathsep.join([os.environ.get("PATH", ""), "/opt/homebrew/bin", "/usr/local/bin", f"{HOME}/.local/bin"])
+BORN = (-120, 900)  # seconds from GitHub's createdAt to the link coming back
 FIELDS = "number,title,url,state,isDraft,reviewDecision,mergeStateStatus,statusCheckRollup,headRefName,headRefOid,updatedAt,createdAt"
 
 
@@ -45,54 +50,102 @@ def transcripts(home, sid):
     return main + subs
 
 
-BACKGROUND = re.compile(r"running in background with ID: (\w+)\. Output is being written to: (\S+?\.output)")
+# Where a background command's output goes: its launch result and its completion notice say.
+OUTPUT = re.compile(r"Output is being written to: (\S+?\.output)|<output-file>([^<]+)</output-file>")
 
 
-def created(paths):
-    # A create call run in the background returns only its task id: its URL is in the task's
-    # output file, and in whatever later call read that file (the file may be gone by now).
-    calls, found, outputs = set(), {}, {}
+def when(iso):
+    try:
+        return datetime.datetime.fromisoformat(iso.replace("Z", "+00:00")).timestamp()
+    except (AttributeError, ValueError):
+        return None
+
+
+def sightings(paths):
+    # (repo, n) -> every time its link came back to the session; and the PRs a known create
+    # call returned. Only tool output counts (and background output files): not what the
+    # agent or the user wrote.
+    seen, created, calls, outputs = {}, set(), set(), {}
     for path in paths:
         with open(path, "rb") as h:
             for raw in h:
-                # Only lines that can matter are parsed: a create call, a result with a PR URL,
-                # or a call that reads a background create's output.
-                text = raw.decode("utf-8", "replace")
-                if b"/pull/" not in raw and not CREATE.search(text) and not any(o in text for o in outputs):
+                if b"/pull/" not in raw and b".output" not in raw and not CREATE.search(raw.decode("utf-8", "replace")):
                     continue
                 try:
                     j = json.loads(raw)
                 except ValueError:
                     continue
+                at = j.get("timestamp")
                 content = (j.get("message") or {}).get("content")
+                if isinstance(content, str):  # a background task's completion notice
+                    for a, b in OUTPUT.findall(content):
+                        outputs.setdefault(a or b, []).append(at)
+                    continue
                 if not isinstance(content, list):
                     continue
                 for b in content:
                     if not isinstance(b, dict):
                         continue
-                    if b.get("type") == "tool_use":
-                        args = json.dumps(b.get("input"))
-                        if CREATE.search(args) or any(o in args for o in outputs):
-                            calls.add(b.get("id"))
-                    elif b.get("type") == "tool_result" and b.get("tool_use_id") in calls:
+                    if b.get("type") == "tool_use" and CREATE.search(json.dumps(b.get("input"))):
+                        calls.add(b.get("id"))
+                    elif b.get("type") == "tool_result":
                         body = json.dumps(b.get("content"))
-                        for task, out in BACKGROUND.findall(body):
-                            outputs[out] = j.get("timestamp")
+                        for a, o in OUTPUT.findall(body):
+                            outputs.setdefault(a or o, []).append(at)
                         for repo, n in URL.findall(body):
-                            found.setdefault((repo, int(n)), j.get("timestamp"))
-    for out, at in outputs.items():
+                            seen.setdefault((repo, int(n)), []).append(at)
+                            if b.get("tool_use_id") in calls:
+                                created.add((repo, int(n)))
+    for out, ats in outputs.items():
         try:
             with open(out, encoding="utf-8", errors="replace") as h:
                 for repo, n in URL.findall(h.read()):
-                    found.setdefault((repo, int(n)), at)
+                    seen.setdefault((repo, int(n)), []).extend(ats)
         except OSError:
             pass
+    return seen, created
+
+
+def born(keys):
+    # GitHub's createdAt for many PRs: one GraphQL call per 40.
+    out, keys = {}, list(keys)
+    for i in range(0, len(keys), 40):
+        chunk = keys[i:i + 40]
+        q = " ".join(f'p{k}: repository(owner: "{r.split("/")[0]}", name: "{r.split("/")[1]}") {{ pullRequest(number: {n}) {{ createdAt }} }}'
+                     for k, (r, n) in enumerate(chunk))
+        r = run([tool("gh"), "api", "graphql", "-f", f"query={{ {q} }}"], timeout=30)
+        try:
+            data = json.loads(r.stdout).get("data") or {}
+        except ValueError:
+            continue
+        for k, key in enumerate(chunk):
+            pr = (data.get(f"p{k}") or {}).get("pullRequest") or {}
+            if pr.get("createdAt"):
+                out[key] = pr["createdAt"]
+    return out
+
+
+def opened(paths):
+    seen, created = sightings(paths)
+    birth = born(seen)
+    found = {}
+    for key, ats in seen.items():
+        b = when(birth.get(key))
+        if key in created or (b is not None and any(t is not None and BORN[0] <= t - b <= BORN[1] for t in map(when, ats))):
+            found[key] = birth.get(key) or min((a for a in ats if a), default=None)
     return found
 
 
 def checks(rollup):
-    out = {"pass": 0, "fail": 0, "pending": 0}
+    # Only each check's latest run: a run replaced by a newer one (cancelled when a push or an
+    # edit started another) isn't a failure.
+    latest = {}
     for c in rollup or []:
+        key = (c.get("__typename"), c.get("workflowName"), c.get("name") or c.get("context"))
+        if key not in latest or (c.get("startedAt") or "") >= (latest[key].get("startedAt") or ""):
+            latest[key] = c
+    out = {"pass": 0, "fail": 0, "pending": 0}
+    for c in latest.values():
         v = (c.get("conclusion") or c.get("state") or c.get("status") or "").upper()
         if v in ("FAILURE", "TIMED_OUT", "CANCELLED", "ACTION_REQUIRED", "STARTUP_FAILURE", "ERROR"):
             out["fail"] += 1
@@ -141,7 +194,7 @@ def main():
         out["note"] = "Not a Claude Code session"
         return out
     out["session"] = sid
-    found = created(transcripts(home, sid))
+    found = opened(transcripts(home, sid))
     with concurrent.futures.ThreadPoolExecutor(8) as pool:
         prs = list(pool.map(lambda kv: view(kv[0][0], kv[0][1], kv[1]), found.items()))
     # Open first; newest opened first within each group (sort is stable).

@@ -173,10 +173,13 @@ Left to right. All colours are theme names (`canvas`, `chrome`, `background`,
   in `blocked` under the card if it fails, then the list refreshes.
 - `prs.py` finds them: the terminal's Claude Code session (its process, then
   `sessions/<pid>.json` under ~/.claude or ~/.claude-*), the PR links its
-  create calls returned (`gh pr create`, `make pr`, a `pr.ts`-style script, a
-  create-PR API or MCP call; in its transcript and its subagents'; for one run
-  in the background, its task's output file and the calls that read it), then
-  `gh pr view` for each. Refreshed when you change agent and every minute.
+  PRs it opened, however it opened them (a command, script, skill, MCP call or
+  subagent, in the background too): a PR counts if its link came back in the
+  session's tool output, or a background task's output file, within 15 minutes
+  of GitHub creating it (one GraphQL call per 40 for createdAt). A PR it only
+  mentions later doesn't; a known create call (`gh pr create`, a create-PR API
+  or MCP call) counts regardless. Then `gh pr view` for each. Checks count each
+  check's latest run only, so a run cancelled by a newer one isn't a failure. Refreshed when you change agent and every minute.
 
 **Extensions panel:**
 - A 42px header: "Extensions", a small **Claude Code | Codex** switch when both

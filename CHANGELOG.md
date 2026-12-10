@@ -8,7 +8,7 @@ with the next real one.
 
 ## Unreleased
 
-- Agent PRs: a panel with the pull requests the agent you're in opened, each with its checks, review and whether it can merge; a click opens it, and one that can merge clean has a one-click Merge button. It sits under Changes, in the same panel (needs gh)
+- Agent PRs: a panel with the pull requests the agent you're in opened, each with its checks, review and whether it can merge; a click opens it, and one that can merge clean has a one-click Merge button. It sits under Changes, in the same panel. A PR counts however the agent opened it (make pr, a script, a skill, in the background) if the agent saw it created (needs gh)
 
 ## 0.5.0
 
