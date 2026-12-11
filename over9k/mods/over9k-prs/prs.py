@@ -40,8 +40,8 @@ def session_of(terminal):
             f = os.path.join(home, "sessions", f"{pid}.json")
             if os.path.exists(f):
                 s = json.load(open(f))
-                return home, s.get("sessionId")
-    return None, None
+                return home, s.get("sessionId"), s.get("name")
+    return None, None, None
 
 
 def transcripts(home, sid):
@@ -184,9 +184,9 @@ def main():
     if sys.argv[1] == "merge":
         return merge(sys.argv[2], int(sys.argv[3]), sys.argv[4])
     terminal = sys.argv[1]
-    out = {"terminal": terminal, "session": None, "prs": [], "note": None}
+    out = {"terminal": terminal, "session": None, "name": None, "prs": [], "note": None}
     try:
-        home, sid = session_of(terminal)
+        home, sid, out["name"] = session_of(terminal)
     except Exception as e:
         out["note"] = f"Couldn't read terminal {terminal}: {e}"
         return out

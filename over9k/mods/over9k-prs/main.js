@@ -37,18 +37,28 @@ export default class AgentPrs extends View {
     this.busy = new Set();
     this.merging = {}; // "repo#n" -> "merging" | an error from gh
     if (checking()) return;
-    cx.timer.every(POLL, (cx) => { if (window()?.visible !== false && this.target) this.load(this.target, cx); });
+    cx.timer.every(POLL, (cx) => {
+      if (window()?.visible === false) return;
+      if (this.target) this.load(this.target, cx);
+      // A shell you're in that wasn't running Claude Code may be now.
+      const f = focused(), here = f && (f.shown ?? f.terminal);
+      if (here && here !== this.target && this.data[here]?.claude === false) this.load(here, cx);
+    });
   }
 
-  // The agent you're in: the focused terminal if it's one; else the agent in the
-  // focused pane or tab (a Chat view is a pane of its own, beside its agent's
-  // terminal); else the one shown already.
+  // The agent you're in: the focused terminal if it's one, or if it runs Claude
+  // Code at all (Claude started inside a shell, say by claude --resume, isn't in
+  // agents(): prs.py finds it from the process); else the agent in the focused
+  // pane or tab (a Chat view is a pane of its own, beside its agent's terminal;
+  // a dev server's shell beside it); else the one shown already.
   pick() {
     const f = focused(), all = agents();
     if (!f) return this.target;
     const is = (x) => x && all.some((a) => a.address === x);
     if (is(f.shown)) return f.shown;
     if (is(f.terminal)) return f.terminal;
+    const here = f.shown ?? f.terminal;
+    if (here && this.data[here]?.claude !== false) return here; // unread yet, or Claude
     const inPane = all.find((a) => a.pane === f.pane);
     if (inPane) return inPane.address;
     const inTab = all.filter((a) => a.tab === f.tab);
@@ -63,7 +73,7 @@ export default class AgentPrs extends View {
       try {
         const r = await python(["-I", READER(), terminal], { timeout: 60000 });
         const d = JSON.parse(r.stdout);
-        this.data[terminal] = { prs: d.prs ?? [], note: d.note === "Not a Claude Code session" ? "Agent PRs shows Claude Code agents" : d.note };
+        this.data[terminal] = { claude: Boolean(d.session), name: d.name, prs: d.prs ?? [], note: d.note === "Not a Claude Code session" ? "Agent PRs shows Claude Code agents" : d.note };
       } catch (e) {
         this.data[terminal] = { prs: this.data[terminal]?.prs ?? [], note: `Couldn't read its PRs: ${e}` };
       }
@@ -144,7 +154,7 @@ export default class AgentPrs extends View {
     }
     const a = target && agents().find((x) => x.address === target);
     const d = target ? this.data[target] : null, list = d?.prs ?? [];
-    const name = a ? a.pane_name || (a.tab_name && !/^\d+$/.test(a.tab_name) ? a.tab_name : null) || a.space_name || a.title : "";
+    const name = a ? a.pane_name || (a.tab_name && !/^\d+$/.test(a.tab_name) ? a.tab_name : null) || a.space_name || a.title : target ? this.data[target]?.name ?? "" : "";
     const open = list.filter((p) => p.state === "OPEN").length;
     const note = !target ? "Go to an agent to see the pull requests it opened"
       : !d ? "Reading its session…"
