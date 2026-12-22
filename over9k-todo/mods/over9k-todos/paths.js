@@ -55,5 +55,17 @@ export const shared = (key) => {
 const PRE = 'command -v cygpath >/dev/null 2>&1 && { HOME=$(cygpath -m "$HOME"); PATH="/usr/bin:$PATH"; command -v jq >/dev/null 2>&1 && jq() { command jq -b "$@"; }; }; '
   + 'for a; do shift; set -- "$@" "$(printf %b "$a")"; done; ';
 const coded = (a) => String(a).replace(/[^A-Za-z0-9_.:@=+,\/\u0080-\uffff-]/g, (c) => `\\0${c.charCodeAt(0).toString(8).padStart(3, "0")}`);
-export const exec = (command, args, ...options) =>
-  exec0(command, win() && command === "sh" && args?.[0] === "-c" && !options[0]?.on ? ["-c", PRE + args[1], ...args.slice(2, 3), ...args.slice(3).map(coded)] : args, ...options);
+// The script is one more argument Git's sh reads by its own rules (#37): in a
+// quoted one (any with a space) every \\ arrives as \, and it is cut off after
+// about 8,000 bytes. A script with either goes coded as well, as the first
+// argument, for a short start with neither to run. Coded it is some 2.5 times
+// as long, and a Windows command line holds 32,767 characters: a script over
+// about 10,000 bytes is run from its file instead (as over9k's subagents.sh is).
+const START = PRE + 'unset a; eval "shift; $1"';
+const bytes = (s) => s.length + 2 * (s.match(/[\u0080-\uffff]/g)?.length ?? 0);
+const whole = (s) => !s.includes("\\\\") && bytes(PRE + s) < 8000;
+export const exec = (command, args, ...options) => {
+  if (!win() || command !== "sh" || args?.[0] !== "-c" || options[0]?.on) return exec0(command, args, ...options);
+  const script = String(args[1] ?? ""), rest = args.slice(3).map(coded);
+  return exec0(command, whole(script) ? ["-c", PRE + script, ...args.slice(2, 3), ...rest] : ["-c", START, args[2] ?? "sh", coded(script), ...rest], ...options);
+};

@@ -15,7 +15,7 @@ import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { machines, agents, setAgentOrder, run, openOverlay, hc, appHome, readTextFile, theme, setShared, watchFolder, window, layout, notify, nextCommand } from "herdr";
 // Folders in one form on Windows (paths.js), from Herdr, from scripts and from what's stored.
-import { spaces, panes, terminals, focused, home, shared, exec, fix } from "./paths.js";
+import { spaces, panes, terminals, focused, home, shared, exec, fix, win } from "./paths.js";
 import { plan, asks, plural } from "./close-plan.js";
 import { codexTitle, agentTask, isCodex, sentenceCase } from "./agent-name.js";
 import { toggleChat, chatPane, chatTerminal } from "./chat-mode.js";
@@ -123,6 +123,13 @@ const PROJECTS_FROM_RULES = `for f in "$HOME/.claude/CLAUDE.md" "$HOME/.codex/AG
 done | grep -i 'project' | grep -oE '\`~/[^\` ]+\`' | tr -d '\`' | sed 's#/*$##' | while read -r d; do
   [ -d "$HOME/\${d#"~/"}" ] && { printf '%s' "$d"; break; }
 done`;
+
+// One of this mod's scripts (subagents.sh, tasks.sh, codex.sh) for sh: its text,
+// so a computer with none of Over9k's files runs it too. On Windows, here, its
+// file: as text it is too long for Git's sh to get whole (#37, paths.js).
+const shipped = (name, text, machine, ...args) => (!machine && win()
+  ? ["-c", '_o9k=$1; shift; . "$_o9k"', "sh", `${fix(appHome())}/mods/over9k/${name}`, ...args]
+  : ["-c", text, "sh", ...args]);
 
 // Widths of the right-hand columns: new tab, fold chevron (px).
 const FOLD = 16;
@@ -730,7 +737,7 @@ export default class Spaces extends View {
           if (!i.transcript) continue;
           const [m] = addr.includes("/") ? addr.split("/") : [null];
           if (!this.subScript) break;
-          const r = await exec("sh", ["-c", this.subScript, "sh", i.transcript], m ? { on: m } : {}).catch(() => null);
+          const r = await exec("sh", shipped("subagents.sh", this.subScript, m, i.transcript), m ? { on: m } : {}).catch(() => null);
           const list = (r?.stdout ?? "").split("\n").filter(Boolean).map((l) => { const [id, at, desc, type, model, start, tokens, effort, window, done] = l.split("\t"); return { id, at: +at, desc, type, model, start: +start || null, tokens: +tokens || 0, effort: effort || null, window: +window || 200000, done: done === "1" }; });
           if (list.length) subs[addr] = list.sort((x, y) => y.at - x.at);
         }
@@ -774,7 +781,7 @@ export default class Spaces extends View {
         for (const [addr, i] of Object.entries(info)) {
           if (!i.transcript || !this.taskScript) continue;
           const [m] = addr.includes("/") ? addr.split("/") : [null];
-          const r = await exec("sh", ["-c", this.taskScript, "sh", i.transcript], m ? { on: m } : {}).catch(() => null);
+          const r = await exec("sh", shipped("tasks.sh", this.taskScript, m, i.transcript), m ? { on: m } : {}).catch(() => null);
           const list = (r?.stdout ?? "").split("\n").filter(Boolean).map((l) => { const [kind, id, desc, start, schedule, output] = l.split("\t"); return { kind, id, desc, start: +start || null, schedule: schedule || null, output: output || null }; });
           if (list.length) tasks[addr] = list;
         }
@@ -784,7 +791,7 @@ export default class Spaces extends View {
         for (const a of [...listed, ...kids].filter((x) => isCodex(x) || /^codex/.test(x.agent ?? ""))) {
           if (!this.codexScript) break;
           const [m, t] = a.address.includes("/") ? a.address.split("/") : [null, a.address];
-          const r = await exec("sh", ["-c", this.codexScript, "sh", t], m ? { on: m } : {}).catch(() => null);
+          const r = await exec("sh", shipped("codex.sh", this.codexScript, m, t), m ? { on: m } : {}).catch(() => null);
           const list = (r?.stdout ?? "").split("\n").filter(Boolean).map((l) => { const [kind, id, desc, start, schedule] = l.split("\t"); return { kind, id, desc, start: +start || null, schedule: schedule || null, output: null }; });
           if (list.length) tasks[a.address] = [...(tasks[a.address] ?? []), ...list];
         }
