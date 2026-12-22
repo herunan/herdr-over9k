@@ -10,8 +10,12 @@
 # (or a background task's output file) within BORN of GitHub creating it: the session saw it
 # born. A PR only mentioned later (one it reviews, reads or links) doesn't. A known create
 # call (gh pr create, a create-PR API/MCP call) counts whenever its link came back.
+# A transcript is read once: what it held is kept per session in ~/.cache/over9k/prs
+# (how far each file was read, the links seen, GitHub's createdAt, merged PRs as last
+# read), so the next run reads only what was added and asks gh only about PRs still open
+# or closed.
 # Prints one JSON object. Python 3, standard library; needs hc and gh.
-import concurrent.futures, datetime, glob, json, os, re, shutil, subprocess, sys
+import concurrent.futures, datetime, glob, hashlib, json, os, re, shutil, subprocess, sys
 
 HOME = os.path.expanduser("~")
 URL = re.compile(r"https://github\.com/([\w.-]+/[\w.-]+)/pull/(\d+)")
@@ -19,6 +23,9 @@ CREATE = re.compile(r"gh pr create|create_pull_request|createPullRequest|repos/[
 PATH = os.pathsep.join([os.environ.get("PATH", ""), "/opt/homebrew/bin", "/usr/local/bin", f"{HOME}/.local/bin"])
 BORN = (-120, 900)  # seconds from GitHub's createdAt to the link coming back
 FIELDS = "number,title,url,state,isDraft,reviewDecision,mergeStateStatus,statusCheckRollup,headRefName,headRefOid,updatedAt,createdAt"
+CACHE = os.path.join(os.environ.get("XDG_CACHE_HOME") or f"{HOME}/.cache", "over9k", "prs")
+VERSION = 1  # bump when what is kept changes, so older files are read afresh
+KEEP = 20  # sightings kept per PR: the earliest, which are the ones near its creation
 
 
 def tool(name):
@@ -61,14 +68,60 @@ def when(iso):
         return None
 
 
-def sightings(paths):
+def name(key):
+    return f"{key[0]}#{key[1]}"
+
+
+def key_of(text):
+    repo, n = text.rsplit("#", 1)
+    return repo, int(n)
+
+
+def remembered(home, sid):
+    # What earlier runs kept for this session, and where it is kept.
+    path = os.path.join(CACHE, hashlib.sha1(f"{home}\n{sid}".encode()).hexdigest()[:16] + ".json")
+    fresh = {"v": VERSION, "files": {}, "seen": {}, "created": [], "calls": [], "outputs": {}, "born": {}, "merged": {}}
+    try:
+        with open(path, encoding="utf-8") as h:
+            kept = json.load(h)
+        if kept.get("v") == VERSION:
+            return path, {**fresh, **kept}
+    except (OSError, ValueError, AttributeError):
+        pass
+    return path, fresh
+
+
+def remember(path, kept):
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        tmp = f"{path}.{os.getpid()}.tmp"
+        with open(tmp, "w", encoding="utf-8") as h:
+            json.dump(kept, h)
+        os.replace(tmp, path)
+    except OSError:
+        pass
+
+
+def sightings(paths, kept):
     # (repo, n) -> every time its link came back to the session; and the PRs a known create
     # call returned. Only tool output counts (and background output files): not what the
-    # agent or the user wrote.
-    seen, created, calls, outputs = {}, set(), set(), {}
+    # agent or the user wrote. Each transcript is read from where the last run stopped
+    # (they only grow); one that got shorter was replaced, so everything is read again.
+    if any(os.path.getsize(p) < kept["files"].get(p, 0) for p in paths if os.path.exists(p)):
+        kept.update(files={}, seen={}, created=[], calls=[], outputs={})
+    seen, outputs = kept["seen"], kept["outputs"]
+    created, calls = set(kept["created"]), set(kept["calls"])
     for path in paths:
-        with open(path, "rb") as h:
+        try:
+            h = open(path, "rb")
+        except OSError:
+            continue
+        with h:
+            h.seek(kept["files"].get(path, 0))
             for raw in h:
+                if not raw.endswith(b"\n"):
+                    break  # still being written: next time
+                kept["files"][path] = kept["files"].get(path, 0) + len(raw)
                 if b"/pull/" not in raw and b".output" not in raw and not CREATE.search(raw.decode("utf-8", "replace")):
                     continue
                 try:
@@ -93,17 +146,24 @@ def sightings(paths):
                         for a, o in OUTPUT.findall(body):
                             outputs.setdefault(a or o, []).append(at)
                         for repo, n in URL.findall(body):
-                            seen.setdefault((repo, int(n)), []).append(at)
+                            ats = seen.setdefault(name((repo, int(n))), [])
+                            if len(ats) < KEEP:
+                                ats.append(at)
                             if b.get("tool_use_id") in calls:
-                                created.add((repo, int(n)))
+                                created.add(name((repo, int(n))))
+    kept["created"], kept["calls"] = sorted(created), sorted(c for c in calls if c)
+    for out in outputs:
+        outputs[out] = outputs[out][:KEEP]
+    # Background output files are read every time: they may still be written to.
+    found = {key_of(k): list(v) for k, v in seen.items()}
     for out, ats in outputs.items():
         try:
             with open(out, encoding="utf-8", errors="replace") as h:
                 for repo, n in URL.findall(h.read()):
-                    seen.setdefault((repo, int(n)), []).extend(ats)
+                    found.setdefault((repo, int(n)), []).extend(ats)
         except OSError:
             pass
-    return seen, created
+    return found, {key_of(k) for k in created}
 
 
 def born(keys):
@@ -125,9 +185,11 @@ def born(keys):
     return out
 
 
-def opened(paths):
-    seen, created = sightings(paths)
-    birth = born(seen)
+def opened(paths, kept):
+    seen, created = sightings(paths, kept)
+    # GitHub's createdAt never changes: asked once per PR.
+    kept["born"].update({name(k): v for k, v in born([k for k in seen if name(k) not in kept["born"]]).items()})
+    birth = {k: kept["born"][name(k)] for k in seen if name(k) in kept["born"]}
     found = {}
     for key, ats in seen.items():
         b = when(birth.get(key))
@@ -194,9 +256,14 @@ def main():
         out["note"] = "Not a Claude Code session"
         return out
     out["session"] = sid
-    found = opened(transcripts(home, sid))
+    cache, kept = remembered(home, sid)
+    found = opened(transcripts(home, sid), kept)
+    # A merged PR stays as it was last read; the others are asked about again.
+    merged = kept["merged"]
     with concurrent.futures.ThreadPoolExecutor(8) as pool:
-        prs = list(pool.map(lambda kv: view(kv[0][0], kv[0][1], kv[1]), found.items()))
+        prs = list(pool.map(lambda kv: merged.get(name(kv[0])) or view(kv[0][0], kv[0][1], kv[1]), found.items()))
+    merged.update({name((p["repo"], p["number"])): p for p in prs if p.get("state") == "MERGED"})
+    remember(cache, kept)
     # Open first; newest opened first within each group (sort is stable).
     prs.sort(key=lambda p: p.get("openedAt") or "", reverse=True)  # GitHub's createdAt when known
     prs.sort(key=lambda p: p.get("state") != "OPEN")

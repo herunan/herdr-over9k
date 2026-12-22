@@ -167,7 +167,8 @@ Left to right. All colours are theme names (`canvas`, `chrome`, `background`,
   Needs review; Conflicts, Behind, Blocked or Ready to merge), then "repo ·
   opened 2d ago · updated 1h ago" in `dim`. A click opens it on GitHub.
 - An open, non-draft one GitHub calls CLEAN (or HAS_HOOKS) gets a green **Merge**
-  button after its chips: one click runs `prs.py merge`, which merges with the
+  button after its chips: a click arms it ("Click again to merge" for 4 seconds,
+  as the sidebar's push), a second runs `prs.py merge`, which merges with the
   repo's method (squash if allowed, else merge, else rebase) and
   `--match-head-commit` the head it last read; "Merging…" meanwhile, gh's error
   in `blocked` under the card if it fails, then the list refreshes.
@@ -179,7 +180,13 @@ Left to right. All colours are theme names (`canvas`, `chrome`, `background`,
   of GitHub creating it (one GraphQL call per 40 for createdAt). A PR it only
   mentions later doesn't; a known create call (`gh pr create`, a create-PR API
   or MCP call) counts regardless. Then `gh pr view` for each. Checks count each
-  check's latest run only, so a run cancelled by a newer one isn't a failure. Refreshed when you change agent and every minute.
+  check's latest run only, so a run cancelled by a newer one isn't a failure.
+  Refreshed when you change agent and every minute, only while the list shows
+  (the panel open on Changes): nothing is read or asked otherwise. What a
+  transcript held is kept per session in `~/.cache/over9k/prs`, so a refresh
+  reads only what was added, asks for createdAt once per PR, and leaves merged
+  PRs as last read. An agent on another computer gets a note instead: its
+  session files are there.
 
 **Extensions panel:**
 - A 42px header: "Extensions", a small **Claude Code | Codex** switch when both
