@@ -87,6 +87,8 @@ a 10px radius. Colours are theme names.
 - Python is found as `python3`, else `python` (Windows).
 - On Windows, the scripts need Git for Windows' `sh`.
 - The project is the git repo's main checkout, so worktrees share one list.
+  `todo add` notes the branch (and a worktree's folder) on the item, and the
+  panel groups open items by it, each group with a Send all.
 - Agents learn the `todo` command from the rule. `~/.local/bin` must be on PATH.
 - TODO.md suggestions are re-read after the list changes, so an agent's edit
   doesn't flash up as a suggestion.

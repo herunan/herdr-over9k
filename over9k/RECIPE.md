@@ -108,6 +108,13 @@ Left to right. All colours are theme names (`canvas`, `chrome`, `background`,
   text when on, and plain `dim` when off.
 - Two text tabs: the project you're in (its name in its colour, with a count)
   and **All** (pinned projects).
+- Open items in foldable sections by branch, once any item has one: "feat-cart ·
+  shop" with a count, "General" for items with none (in All, the project's
+  name). `todo add` records the branch it ran on, and in a worktree its folder
+  (`<!-- branch: … -->`, `<!-- wt: … -->` after the text). A section's **Send
+  all** hands every open item in it to one agent: one running in that worktree
+  (a dot per agent there, in its status colour), else a new one started there.
+  Numbers stay the item's place in the file, so `todo done 3` means the same.
 - A shaded add box, "Add a to-do (#project @when)".
 - 30px rows: a 14px circle in the project's colour, the text on one line, then
   the due time or done time in 11px, and in All the project's name, flush right.
@@ -151,12 +158,22 @@ Left to right. All colours are theme names (`canvas`, `chrome`, `background`,
 
 **Timeline panel:**
 - A 42px header: "Timeline", an "N prompts" badge, then the agent's name and
-  "↓ 38k · context 418k".
+  "↓ 38k · context 418k". After the name, the agent's repo and branch
+  ("shop/feat-cart": the main checkout's name, so a worktree reads as its repo).
 - Prompts newest first on a vertical line, a 10px dot each (filled `working`
   for the turn in progress).
 - Each prompt is a card: number and time, the prompt on one line, then "done
   16:02 · 4m · ↓ 9.1k tokens · 3 files · 6 commands", then the reply's first
   sentence in `muted`.
+- A card read in full ends with three 11px text buttons in a row: **Copy
+  prompt**, **Copy reply** ("Copied" for a moment) and **Send to agent**, which
+  types that prompt into the agent again (`hc send`). Send takes a second click
+  ("Click again to send", 4 seconds), and says "Failed" if the agent wouldn't
+  take it (it's blocked, or gone).
+- **Per agent:** in the sidebar, a Claude Code agent's row ends with a 12px
+  timeline icon that opens this panel as a 430 by 540 popup kept to that agent
+  (props `{terminal}`), whichever agent you're in. Not shown with Options ›
+  Timeline off.
 
 **Agent PRs panel** (under Changes, in its column; Options › Agent PRs hides it):
 - A 42px header: "Agent PRs", an "N open" badge, then the agent's name and a

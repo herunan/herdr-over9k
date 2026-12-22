@@ -61,8 +61,13 @@ a 10px radius.
   of `claude-info.py`, which finds it from `~/.claude/sessions/<pid>.json`.
   Otherwise Claude Code's folder for the agent's working directory,
   `~/.claude/projects/<cwd with non-alphanumerics as ->`.
-- **herdr:** `focused`, `agents`, `panes`, `readTextFile`, `exec` (Python), `hc
-  read`, `theme`, and `TextView.markdown` from gpui-base.
+- **herdr:** `focused`, `agents`, `panes`, `terminals`, `spaces`, `props`,
+  `readTextFile`, `exec` (Python, and `git` for the header's repo and branch),
+  `hc read`, `hc send` (Send to agent), `theme`, and `TextView.markdown` from
+  gpui-base.
+- Opened with props `{terminal}` (as Over9k's sidebar does from an agent's row),
+  it keeps to that agent. A card read in full has Copy prompt, Copy reply and
+  Send to agent (a second click sends).
 
 ## Watch out
 
