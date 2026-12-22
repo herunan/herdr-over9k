@@ -107,8 +107,9 @@ const LAST_COMMITS = `for d in "$@"; do t=$(git -C "$d" log -1 --format=%ct 2>/d
 // to two levels under home a folder set up for an agent (CLAUDE.md,
 // CLAUDE.local.md, AGENTS.md, a .claude folder). Git alone elsewhere is usually
 // installed software. Hidden folders under home and node_modules aren't looked in.
+// -H: a code folder that is a link (~/Code to another disk) is looked in too (#38).
 const MARKED = `{ for d in "$@"; do case "$d" in "~") d=$HOME ;; "~/"*) d="$HOME/\${d#"~/"}" ;; esac
-    find "$d" -mindepth 2 -maxdepth 2 -name .git 2>/dev/null; done
+    find -H "$d" -mindepth 2 -maxdepth 2 -name .git 2>/dev/null; done
   find "$HOME" -maxdepth 3 \\( -path "$HOME/.*" -o -name node_modules \\) -prune -o \\
     \\( -name CLAUDE.md -o -name CLAUDE.local.md -o -name AGENTS.md -o \\( -name .claude -type d \\) \\) -print 2>/dev/null
 } | sed 's#/[^/]*$##' | sort -u`;
