@@ -93,7 +93,8 @@ Left to right. All colours are theme names (`canvas`, `chrome`, `background`,
       1px `accent` for the focused one) and Herdr's `pane` header, 30px, always
       shown.
     - **The side panel**, 368px (280 to 900), hidden until a panel button opens
-      it. It's a stack of Files, Changes, To-do (`over9k-todos`), Timeline
+      it. It's a stack of Files, Changes (a column: Herdr's `changes`, weight 3,
+      over Agent PRs, `over9k-prs`, weight 2), To-do (`over9k-todos`), Timeline
       (`over9k-prompts`), Extensions (`over9k-extensions`) and Preview
       (`over9k-preview`, props `{view: "side"}`).
     - **The panes' place is a stack too** (`work-main`): the tab's panes
@@ -156,6 +157,29 @@ Left to right. All colours are theme names (`canvas`, `chrome`, `background`,
 - Each prompt is a card: number and time, the prompt on one line, then "done
   16:02 · 4m · ↓ 9.1k tokens · 3 files · 6 commands", then the reply's first
   sentence in `muted`.
+
+**Agent PRs panel** (under Changes, in its column; Options › Agent PRs hides it):
+- A 42px header: "Agent PRs", an "N open" badge, then the agent's name and a
+  refresh button.
+- One card per pull request the agent opened, open ones first: a dot in its
+  state's colour, "#123" and the title, then chips (Open, Draft, Merged or
+  Closed; "✗ 2 failing", "● 3 running" or "✓ 12"; Approved, Changes requested or
+  Needs review; Conflicts, Behind, Blocked or Ready to merge), then "repo ·
+  opened 2d ago · updated 1h ago" in `dim`. A click opens it on GitHub.
+- An open, non-draft one GitHub calls CLEAN (or HAS_HOOKS) gets a green **Merge**
+  button after its chips: one click runs `prs.py merge`, which merges with the
+  repo's method (squash if allowed, else merge, else rebase) and
+  `--match-head-commit` the head it last read; "Merging…" meanwhile, gh's error
+  in `blocked` under the card if it fails, then the list refreshes.
+- `prs.py` finds them: the terminal's Claude Code session (its process, then
+  `sessions/<pid>.json` under ~/.claude or ~/.claude-*), the PR links its
+  PRs it opened, however it opened them (a command, script, skill, MCP call or
+  subagent, in the background too): a PR counts if its link came back in the
+  session's tool output, or a background task's output file, within 15 minutes
+  of GitHub creating it (one GraphQL call per 40 for createdAt). A PR it only
+  mentions later doesn't; a known create call (`gh pr create`, a create-PR API
+  or MCP call) counts regardless. Then `gh pr view` for each. Checks count each
+  check's latest run only, so a run cancelled by a newer one isn't a failure. Refreshed when you change agent and every minute.
 
 **Extensions panel:**
 - A 42px header: "Extensions", a small **Claude Code | Codex** switch when both

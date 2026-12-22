@@ -352,6 +352,7 @@ over9k/                   the layout: layouts/, mods/, keys.json (keys.macos.jso
   mods/over9k-tabs/       Herdr's tab bar, with To-do, Timeline, Extensions and Preview added
   mods/over9k-todos/      the To-do panel, todo.sh (the `todo` command), its hook
   mods/over9k-prompts/    the Timeline panel
+  mods/over9k-prs/        the Agent PRs panel, prs.py (the PRs an agent opened, from its transcript, then gh)
   mods/over9k-extensions/ the Extensions panel, extensions.py (the only part that runs the agents' CLIs)
   mods/over9k-preview/    Simulator & Web Preview: iOS/Android or a web page, live (+ over9k-preview-screen/, its frames)
   mods/over9k-usage/      the usage rows

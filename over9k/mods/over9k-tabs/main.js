@@ -146,6 +146,9 @@ export default class Tabs extends View {
     if (!todosOn && panel && !panel.hidden && body?.active === "todos") run("layout.hide", { id: "panel" });
     const timelineOn = (shared("sidebar.options") ?? {}).timeline !== false;
     if (!timelineOn && panel && !panel.hidden && body?.active === "prompts") run("layout.hide", { id: "panel" });
+    // Agent PRs sits under Changes, in the same panel: Options › Agent PRs shows or hides it there.
+    const agentPrsOn = (shared("sidebar.options") ?? {}).agentPrs !== false, prsNode = find(body, "agent-prs");
+    if (prsNode && Boolean(prsNode.hidden) === agentPrsOn) run(agentPrsOn ? "layout.show" : "layout.hide", { id: "agent-prs" });
     // Options › Extensions off: likewise for the Extensions panel.
     const extensionsOn = (shared("sidebar.options") ?? {}).extensions !== false;
     if (!extensionsOn && panel && !panel.hidden && body?.active === "extensions") run("layout.hide", { id: "panel" });

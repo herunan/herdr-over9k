@@ -1,4 +1,4 @@
-// The top bar's panel buttons (Files, Changes, To-do, Timeline, Extensions,
+// The top bar's panel buttons (Files, Changes (with Agent PRs under it), To-do, Timeline, Extensions,
 // Preview), for where they go when Options › Look › Tabs in the top bar is off
 // and that bar is gone: the top right of the lead pane's header (over9k-pane). As over9k-tabs draws
 // them: an icon; on hover its name shows at once in a small label just below
