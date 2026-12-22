@@ -10,7 +10,6 @@ with the next real one.
 
 - Timeline: a button on each Claude Code agent's row opens that agent's timeline, whichever agent you're in; its header shows the repo and branch; a prompt read in full can be copied, its reply too, or sent to the agent again
 - To-do: items grouped by the branch they were added on, each group with a Send all that hands it to the agent in that worktree, or starts one there
-- Tabs wrap onto more lines when they don't fit, a line shows where a dragged tab will land, and a middle click closes a tab
 - Agent PRs: under Changes, the pull requests the agent you're in opened, each with its checks, review and whether it can merge; a click opens it, and one that can merge clean has a Merge button (a second click confirms). A PR counts however the agent opened it (make pr, a script, a skill, in the background) if the agent saw it created (needs gh; Claude Code agents on this computer)
 - Fixes: a Projects folder that is a link (say ~/Code on another disk) lists its projects, and on Windows subagent, background-task and Codex rows show
 
